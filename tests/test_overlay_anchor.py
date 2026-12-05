@@ -47,3 +47,22 @@ def test_preview_not_killed_by_routine_hide_commands() -> None:
         assert backend._widgets[0].isVisible()
     finally:
         backend.close()
+
+
+def test_overlay_widens_for_long_caption() -> None:
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    _app = QApplication.instance() or QApplication([])
+    backend = X11OverlayBackend()
+    style = OverlayConfig(size_px=96)
+    try:
+        backend.apply(OverlayCommand(visible=True, message="Blink"), style)
+        short_w = backend._widgets[0].width()
+
+        backend.apply(
+            OverlayCommand(visible=True, message="Blink preview (click to close)"),
+            style,
+        )
+        long_w = backend._widgets[0].width()
+        assert long_w > short_w
+    finally:
+        backend.close()

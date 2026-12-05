@@ -10,6 +10,7 @@ from PySide6.QtCore import QPointF, QRectF, Qt, QTimer
 from PySide6.QtGui import (
     QColor,
     QFont,
+    QFontMetrics,
     QKeyEvent,
     QMouseEvent,
     QPainter,
@@ -82,15 +83,34 @@ class AnimatedEyeOverlayWidget(QWidget):
         if was_visible:
             self.show()
 
+    @staticmethod
+    def _caption_font(style: OverlayConfig) -> QFont:
+        font = QFont()
+        font.setPointSize(max(9, int(style.size_px * 0.105)))
+        font.setWeight(QFont.Weight.Medium)
+        return font
+
+    @staticmethod
+    def _caption_for(command: OverlayCommand) -> str:
+        if command.message:
+            return command.message
+        if command.kind == OverlayKind.BREAK_20_20_20:
+            return f"Look away ({command.remaining_seconds}s)"
+        return "Blink"
+
+    def _compute_size(self, command: OverlayCommand, style: OverlayConfig) -> tuple[int, int]:
+        base_w = max(140, int(style.size_px * 1.9))
+        caption = self._caption_for(command)
+        metrics = QFontMetrics(self._caption_font(style))
+        text_w = metrics.horizontalAdvance(caption)
+        w = max(base_w, min(420, text_w + 48))
+        text_h = metrics.height()
+        h = max(108, int(style.size_px * 1.24) + text_h + 18)
+        return w, h
+
     def apply_state(self, command: OverlayCommand, style: OverlayConfig) -> None:
         self._style = style
         now = time.monotonic()
-
-        # Resize window cleanly for eye + optional caption.
-        w = max(140, int(style.size_px * 1.9))
-        h = max(108, int(style.size_px * 1.38))
-        if self.width() != w or self.height() != h:
-            self.resize(w, h)
 
         if command.confirm_blink and self.isVisible():
             self._command = OverlayCommand(
@@ -101,6 +121,9 @@ class AnimatedEyeOverlayWidget(QWidget):
                 confirm_blink=True,
                 message="Nice blink!",
             )
+            w, h = self._compute_size(self._command, style)
+            if self.width() != w or self.height() != h:
+                self.resize(w, h)
             self._confirm_until = now + 0.75
             self._apply_window_flags(click_through=True)
             if not self._timer.isActive():
@@ -122,6 +145,9 @@ class AnimatedEyeOverlayWidget(QWidget):
         was_hidden = not self.isVisible()
         self._confirm_until = None
         self._command = command
+        w, h = self._compute_size(command, style)
+        if self.width() != w or self.height() != h:
+            self.resize(w, h)
         self._apply_window_flags(click_through=command.click_through)
         if was_hidden:
             self._anim_start = now
@@ -284,21 +310,18 @@ class AnimatedEyeOverlayWidget(QWidget):
             painter.drawPath(eye_path)
 
         # Caption below eye.
-        caption = self._command.message or (
-            f"Look away ({self._command.remaining_seconds}s)"
-            if self._command.kind == OverlayKind.BREAK_20_20_20
-            else "Blink"
-        )
-        font = QFont()
-        font.setPointSize(max(9, int(self._style.size_px * 0.105)))
-        font.setWeight(QFont.Weight.Medium)
-        painter.setFont(font)
+        caption = self._caption_for(self._command)
+        painter.setFont(self._caption_font(self._style))
         painter.setPen(text_color)
         text_rect = QRectF(
-            card.left() + 8,
+            card.left() + 14,
             card.bottom() - card.height() * 0.29,
-            card.width() - 16,
+            card.width() - 28,
             card.height() * 0.25,
         )
-        painter.drawText(text_rect, Qt.AlignmentFlag.AlignCenter, caption)
+        painter.drawText(
+            text_rect,
+            Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextWordWrap,
+            caption,
+        )
         painter.end()

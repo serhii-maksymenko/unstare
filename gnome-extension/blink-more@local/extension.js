@@ -199,7 +199,9 @@ export default class BlinkMoreOverlayExtension extends Extension {
 
     _placeActor() {
         const mon = this._pickMonitor();
-        const w = Math.max(140, Math.round(this._state.sizePx * 1.9));
+        const fontSize = Math.max(11, Math.round(this._state.sizePx * 0.13));
+        const textEstW = Math.round((this._state.message || 'Blink').length * fontSize * 0.62) + 44;
+        const w = Math.min(420, Math.max(140, Math.round(this._state.sizePx * 1.9), textEstW));
         const h = Math.max(108, Math.round(this._state.sizePx * 1.38));
         const m = this._state.marginPx;
         const pos = this._state.position;
