@@ -38,3 +38,4 @@ This is a small, personal desktop app. Keep the architecture clean, modular, and
   - `uv run mypy src`
   - `uv run pytest`
 - Keep `docs/architecture.md` in sync when modules or data flows change, and append a short entry to `docs/decisions.md` whenever a non-obvious technical trade-off is made.
+- **Repository & Git discipline:** Keep the repository cleanly organized, update `.gitignore` for any new local/runtime artifacts, and commit each verified milestone with a clear Conventional Commit message (`feat:`, `fix:`, `refactor:`, `docs:`, `chore:`). See `.agents/skills/repo-hygiene/SKILL.md`.

@@ -54,3 +54,9 @@ If formatting fails, run `uv run ruff format .` and re-check.
   [docs/decisions.md](../../../docs/decisions.md).
 - Changed user-facing setup, CLI flags, or key features? Update
   [README.md](../../../README.md).
+
+## 5. Commit the Milestone
+
+Once checks pass and docs are updated, follow the
+[repo-hygiene](../repo-hygiene/SKILL.md) skill to verify `git status` and create
+a clean Conventional Commit for the milestone.
