@@ -55,7 +55,7 @@ class SettingsWindow(QDialog):
     ) -> None:
         super().__init__(parent)
         self.setWindowTitle("Blink More — Settings & Stats")
-        self.setMinimumSize(560, 480)
+        self.setMinimumSize(640, 500)
         self._config = AppConfig.from_dict(config.to_dict())
         self._cameras = cameras
         self._stats = stats_repo
@@ -160,11 +160,15 @@ class SettingsWindow(QDialog):
         self._stare_spin.setSuffix(" s")
         form.addRow("Remind after no blink for:", self._stare_spin)
 
-        self._rate_floor_cb = QCheckBox("Also remind if rolling blink rate drops below:")
+        rate_row = QHBoxLayout()
+        self._rate_floor_cb = QCheckBox("Remind below")
         self._min_bpm_spin = QSpinBox()
         self._min_bpm_spin.setRange(3, 30)
         self._min_bpm_spin.setSuffix(" blinks/min")
-        form.addRow(self._rate_floor_cb, self._min_bpm_spin)
+        rate_row.addWidget(self._rate_floor_cb)
+        rate_row.addWidget(self._min_bpm_spin)
+        rate_row.addStretch(1)
+        form.addRow("Rolling blink-rate floor:", rate_row)
 
         self._friction_combo = QComboBox()
         self._friction_combo.addItem(
@@ -205,13 +209,15 @@ class SettingsWindow(QDialog):
         sens_row.addWidget(self._sens_value)
         form.addRow("Blink sensitivity:", sens_row)
 
-        cal_row = QHBoxLayout()
+        cal_box = QVBoxLayout()
+        cal_box.setSpacing(6)
         self._cal_status = QLabel()
-        cal_btn = QPushButton("Open Live Preview & Calibration...")
+        self._cal_status.setWordWrap(True)
+        cal_btn = QPushButton("Open Live Preview && Calibration...")
         cal_btn.clicked.connect(self._on_calibrate)
-        cal_row.addWidget(self._cal_status)
-        cal_row.addWidget(cal_btn)
-        form.addRow("Personal calibration:", cal_row)
+        cal_box.addWidget(self._cal_status)
+        cal_box.addWidget(cal_btn, alignment=Qt.AlignmentFlag.AlignLeft)
+        form.addRow("Personal calibration:", cal_box)
         return page
 
     def _build_overlay_tab(self) -> QWidget:
