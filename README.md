@@ -5,28 +5,36 @@ A lightweight, local-first Ubuntu desktop assistant that monitors your blink rat
 ## Design Goals
 
 - **Privacy-first:** All vision inference runs locally in memory. Frames are never saved or uploaded, and the camera is only opened after explicit permission.
-- **Minimal resource footprint:** CPU-only MediaPipe inference (`640x360`, adaptive `15 FPS` / `1-2 FPS` / `0 FPS`), capped to 1–2 threads at `nice +10`, keeping dedicated GPUs (e.g., NVIDIA RTX) completely untouched (`0 MiB` VRAM).
-- **Side-angle friendly:** Designed for dual-monitor setups where the laptop webcam sees your face from an angle while you look at an external display.
-- **Configurable animated eye overlay:** Choose monitor, 9-point screen position, size, opacity, and dismissal friction (passive, blink-to-dismiss, manual, or escalating) without stealing focus.
+- **Minimal resource footprint:** CPU-only MediaPipe inference (`640x360`, adaptive `15 FPS` / `2 FPS` / `0 FPS`), capped to 1–2 threads at `nice +10`, keeping dedicated GPUs (e.g., NVIDIA RTX 2060) completely untouched (`0 MiB` VRAM).
+- **Side-angle friendly:** Yaw-weighted, baseline-adaptive blink detection designed for dual-monitor setups where the laptop webcam sees your face from ~35–45°.
+- **Configurable animated eye overlay:** Choose monitor (`Active`, `Primary`, `Secondary`, `All`), 9-point screen position, size, opacity, theme, and dismissal friction (`Blink to dismiss`, `Passive`, `Manual`, `Escalating`) without stealing keyboard focus.
 - **Ubuntu 24.04 & 26.04 ready:** Python 3.12 managed via `uv`, with interchangeable X11 and GNOME Wayland overlay backends.
 
-## Features (Planned v1)
-
-- System tray icon with quick Pause / Release Camera, Snooze, and live status.
-- Animated vector eye overlay with configurable position, monitor target, and friction.
-- Side-angle-aware blink detection (blendshapes + EAR) with a 5-second personal calibration wizard.
-- Smart auto-pause (screen lock, idle, active video/audio call, fullscreen apps, quiet hours).
-- Optional 20-20-20 distant-gaze micro-break reminders.
-- Lightweight local SQLite stats (hourly/daily blink-rate aggregates only).
-- XDG autostart toggle (`~/.config/autostart/blink-more.desktop`).
-
-## Development
+## Quick Start
 
 ```bash
-uv sync
-uv run ruff check .
-uv run mypy src
-uv run pytest
+uv sync --python 3.12
+uv run blink-more
+```
+
+On first run, Blink More stays paused until you explicitly approve camera tracking in the permission dialog.
+
+### Ubuntu 26.04 (GNOME Wayland) Overlay Extension
+
+Ubuntu 24.04 (X11) works out of the box with no extensions. On Ubuntu 26.04 (GNOME Wayland), install the tiny bundled companion extension for native compositor positioning and fullscreen detection:
+
+```bash
+make install-gnome-ext
+# Log out and back in, then:
+gnome-extensions enable blink-more@local
+```
+
+## Development & Quality Gate
+
+```bash
+make check    # ruff check + ruff format --check + mypy src + pytest
+make fmt      # auto-format with ruff
+make diag     # 10-second in-memory side-angle camera diagnostic
 ```
 
 See [docs/architecture.md](docs/architecture.md) and [docs/decisions.md](docs/decisions.md) for architecture and design rationale.
