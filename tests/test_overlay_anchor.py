@@ -1,9 +1,14 @@
-"""Tests for 9-point overlay anchor placement math."""
+"""Tests for 9-point overlay anchor placement math and preview lifecycle."""
 
 from __future__ import annotations
 
-from blink_more.domain.models import OverlayPosition
-from blink_more.ui.overlay.x11_backend import compute_anchor_point
+import os
+
+from PySide6.QtWidgets import QApplication
+
+from blink_more.config.schema import OverlayConfig
+from blink_more.domain.models import OverlayCommand, OverlayKind, OverlayPosition
+from blink_more.ui.overlay.x11_backend import X11OverlayBackend, compute_anchor_point
 
 
 def test_anchor_points_on_secondary_monitor() -> None:
@@ -26,3 +31,19 @@ def test_anchor_points_on_secondary_monitor() -> None:
         1920 + (1920 - 200) // 2,
         1080 - 120 - 30,
     )
+
+
+def test_preview_not_killed_by_routine_hide_commands() -> None:
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    _app = QApplication.instance() or QApplication([])
+    backend = X11OverlayBackend()
+    style = OverlayConfig()
+    try:
+        backend.preview_once(style, OverlayKind.BLINK)
+        assert backend._widgets and backend._widgets[0].isVisible()
+
+        # Routine tracking frames emitting visible=False must not cancel an active preview.
+        backend.apply(OverlayCommand(visible=False), style)
+        assert backend._widgets[0].isVisible()
+    finally:
+        backend.close()

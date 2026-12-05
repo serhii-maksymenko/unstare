@@ -25,17 +25,17 @@ from blink_more.domain.models import OverlayCommand, OverlayKind, OverlayTheme
 
 def _blink_curve(phase: float) -> float:
     """Return eyelid openness in [0.0, 1.0] for a gentle rhythmic slow blink cycle."""
-    # Cycle is 2.2s: open 1.15s -> smooth close 0.25s -> brief rest 0.15s -> open 0.35s -> open
+    # Cycle is 2.2s: brief open 0.45s -> smooth close 0.25s -> rest 0.15s -> open 0.35s -> open 1.0s
     t = phase % 2.2
-    if t < 1.15:
+    if t < 0.45:
         return 1.0
-    if t < 1.40:
-        u = (t - 1.15) / 0.25
+    if t < 0.70:
+        u = (t - 0.45) / 0.25
         return 0.5 * (1.0 + math.cos(math.pi * u))
-    if t < 1.55:
+    if t < 0.85:
         return 0.0
-    if t < 1.90:
-        u = (t - 1.55) / 0.35
+    if t < 1.20:
+        u = (t - 0.85) / 0.35
         return 0.5 * (1.0 - math.cos(math.pi * u))
     return 1.0
 
@@ -101,7 +101,7 @@ class AnimatedEyeOverlayWidget(QWidget):
                 confirm_blink=True,
                 message="Nice blink!",
             )
-            self._confirm_until = now + 0.50
+            self._confirm_until = now + 0.75
             self._apply_window_flags(click_through=True)
             if not self._timer.isActive():
                 self._timer.start()

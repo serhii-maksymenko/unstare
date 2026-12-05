@@ -74,7 +74,15 @@ class X11OverlayBackend:
     def set_dismiss_callback(self, cb: Callable[[OverlayKind], None] | None) -> None:
         self._dismiss_cb = cb
         for w in self._widgets:
-            w.set_dismiss_callback(cb)
+            w.set_dismiss_callback(self._handle_widget_dismiss)
+
+    def _handle_widget_dismiss(self, kind: OverlayKind) -> None:
+        if self._preview_timer.isActive():
+            self._preview_timer.stop()
+            self._hide_all()
+            return
+        if self._dismiss_cb is not None:
+            self._dismiss_cb(kind)
 
     def _target_screens(self, target: MonitorTarget) -> list[QScreen]:
         screens = QGuiApplication.screens()
@@ -94,7 +102,7 @@ class X11OverlayBackend:
 
     def _ensure_widget_count(self, count: int) -> None:
         while len(self._widgets) < count:
-            self._widgets.append(AnimatedEyeOverlayWidget(on_dismiss=self._dismiss_cb))
+            self._widgets.append(AnimatedEyeOverlayWidget(on_dismiss=self._handle_widget_dismiss))
         while len(self._widgets) > count:
             w = self._widgets.pop()
             w.hide()
@@ -108,6 +116,9 @@ class X11OverlayBackend:
     def apply(self, command: OverlayCommand, style: OverlayConfig) -> None:
         if command.visible or command.confirm_blink:
             self._preview_timer.stop()
+        elif self._preview_timer.isActive():
+            # Do not let routine visible=False tracking frames kill an active preview.
+            return
         screens = self._target_screens(style.monitor)
         if not screens:
             return
@@ -146,10 +157,10 @@ class X11OverlayBackend:
             remaining_seconds=20 if kind == OverlayKind.BREAK_20_20_20 else 0,
             message="Look 20 ft away (20s)"
             if kind == OverlayKind.BREAK_20_20_20
-            else "Blink preview",
+            else "Blink preview (click to close)",
         )
         self.apply(cmd, style)
-        self._preview_timer.start(3500)
+        self._preview_timer.start(5000)
 
     def close(self) -> None:
         self._preview_timer.stop()

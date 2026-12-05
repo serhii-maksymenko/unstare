@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import subprocess
+import time
 from collections.abc import Callable
 
 from blink_more.config.schema import OverlayConfig
@@ -47,6 +48,7 @@ class GnomeDbusOverlayBackend:
 
     def __init__(self, fallback: X11OverlayBackend | None = None) -> None:
         self._fallback = fallback or X11OverlayBackend()
+        self._preview_until = 0.0
         self._extension_ready = is_wayland_session() and is_gnome_extension_available()
         if is_wayland_session():
             if self._extension_ready:
@@ -90,14 +92,19 @@ class GnomeDbusOverlayBackend:
             return
 
         if command.confirm_blink:
+            self._preview_until = 0.0
             if not self._call_ext("ConfirmBlink"):
                 self._fallback.apply(command, style)
             return
 
         if not command.visible:
+            if time.monotonic() < self._preview_until:
+                return
             if not self._call_ext("Hide"):
                 self._fallback.apply(command, style)
             return
+
+        self._preview_until = 0.0
 
         ok = self._call_ext(
             "Show",
@@ -122,6 +129,7 @@ class GnomeDbusOverlayBackend:
         if not self._extension_ready:
             self._fallback.preview_once(style, kind)
             return
+        self._preview_until = time.monotonic() + 5.0
         self._call_ext(
             "PreviewOnce",
             str(kind),

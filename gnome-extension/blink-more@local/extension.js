@@ -41,10 +41,10 @@ const IFACE_XML = `
 
 function blinkCurve(phaseSec) {
     const t = phaseSec % 2.2;
-    if (t < 1.15) return 1.0;
-    if (t < 1.40) return 0.5 * (1.0 + Math.cos(Math.PI * ((t - 1.15) / 0.25)));
-    if (t < 1.55) return 0.0;
-    if (t < 1.90) return 0.5 * (1.0 - Math.cos(Math.PI * ((t - 1.55) / 0.35)));
+    if (t < 0.45) return 1.0;
+    if (t < 0.70) return 0.5 * (1.0 + Math.cos(Math.PI * ((t - 0.45) / 0.25)));
+    if (t < 0.85) return 0.0;
+    if (t < 1.20) return 0.5 * (1.0 - Math.cos(Math.PI * ((t - 0.85) / 0.35)));
     return 1.0;
 }
 
@@ -128,8 +128,8 @@ export default class BlinkMoreOverlayExtension extends Extension {
     }
 
     PreviewOnce(kind, position, monitor, sizePx, marginPx, opacity) {
-        this.Show(kind, position, monitor, sizePx, marginPx, opacity, 1.0, true, 'Blink preview');
-        this._previewHideId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 3500, () => {
+        this.Show(kind, position, monitor, sizePx, marginPx, opacity, 1.0, false, 'Blink preview');
+        this._previewHideId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 5000, () => {
             this._previewHideId = 0;
             this.Hide();
             return GLib.SOURCE_REMOVE;
@@ -138,7 +138,7 @@ export default class BlinkMoreOverlayExtension extends Extension {
 
     ConfirmBlink() {
         if (!this._state.visible) return;
-        this._state.confirmUntilUs = GLib.get_monotonic_time() + 480000;
+        this._state.confirmUntilUs = GLib.get_monotonic_time() + 750000;
         this._state.clickThrough = true;
         this._state.message = 'Nice blink!';
         this._actor.reactive = false;
