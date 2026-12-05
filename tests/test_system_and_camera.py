@@ -1,0 +1,83 @@
+"""Unit tests for system adapters and sysfs camera enumeration (no webcam access)."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from blink_more.system.autostart import AutostartManager
+from blink_more.system.desktop_state import (
+    parse_idle_ms,
+    parse_pactl_call_active,
+    parse_screensaver_active,
+)
+from blink_more.system.single_instance import SingleInstanceLock
+from blink_more.vision.camera import list_cameras
+
+
+def test_autostart_enable_disable(tmp_path: Path) -> None:
+    mgr = AutostartManager(autostart_dir=tmp_path)
+    assert not mgr.is_enabled()
+
+    mgr.set_enabled(True, exec_cmd=["/usr/bin/python3", "-m", "blink_more"])
+    assert mgr.is_enabled()
+    content = mgr.desktop_file.read_text(encoding="utf-8")
+    assert "Exec=/usr/bin/python3 -m blink_more" in content
+    assert "X-GNOME-Autostart-enabled=true" in content
+
+    mgr.set_enabled(False)
+    assert not mgr.is_enabled()
+
+
+def test_single_instance_lock_blocks_second_holder(tmp_path: Path) -> None:
+    lock_path = tmp_path / "app.lock"
+    first = SingleInstanceLock(lock_path)
+    second = SingleInstanceLock(lock_path)
+    assert first.acquire() is True
+    assert second.acquire() is False
+    first.release()
+    assert second.acquire() is True
+    second.release()
+
+
+def test_desktop_state_parsers() -> None:
+    assert parse_screensaver_active("(true,)") is True
+    assert parse_screensaver_active("(false,)") is False
+    assert parse_screensaver_active(None) is False
+
+    assert abs(parse_idle_ms("(uint64 12500,)") - 12.5) < 1e-6
+    assert parse_idle_ms(None) == 0.0
+
+    active_mic = """
+Source Output #42
+\tDriver: PipeWire
+\tCorked: no
+\tProperties:
+\t\tapplication.name = "Google Chrome"
+"""
+    corked_mic = """
+Source Output #43
+\tCorked: yes
+\tProperties:
+\t\tapplication.name = "Zoom"
+"""
+    assert parse_pactl_call_active(active_mic) is True
+    assert parse_pactl_call_active(corked_mic) is False
+    assert parse_pactl_call_active("") is False
+
+
+def test_list_cameras_filters_metadata_nodes(tmp_path: Path) -> None:
+    v0 = tmp_path / "video0"
+    v0.mkdir()
+    (v0 / "index").write_text("0\n", encoding="utf-8")
+    (v0 / "name").write_text("HD User Facing: HD User Facing\n", encoding="utf-8")
+
+    v1 = tmp_path / "video1"
+    v1.mkdir()
+    (v1 / "index").write_text("1\n", encoding="utf-8")
+    (v1 / "name").write_text("HD User Facing: HD User Facing\n", encoding="utf-8")
+
+    cams = list_cameras(sysfs_dir=tmp_path)
+    assert len(cams) == 1
+    assert cams[0].index == 0
+    assert cams[0].name == "HD User Facing"
+    assert cams[0].path == "/dev/video0"
