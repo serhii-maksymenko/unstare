@@ -352,7 +352,11 @@ class BlinkMoreController(QObject):
                 cams,
                 self._stats,
                 on_save=self._apply_new_config,
-                on_preview_overlay=lambda cfg, kind: self._overlay.preview_once(cfg.overlay, kind),
+                on_preview_overlay=lambda cfg, kind: self._overlay.preview_once(
+                    cfg.overlay,
+                    kind,
+                    break_seconds=cfg.breaks.break_duration_seconds,
+                ),
                 on_open_calibration=self._open_calibration,
                 on_request_consent=self._prompt_camera_consent,
             )

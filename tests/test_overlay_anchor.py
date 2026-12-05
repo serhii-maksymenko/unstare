@@ -42,9 +42,14 @@ def test_preview_not_killed_by_routine_hide_commands() -> None:
         backend.preview_once(style, OverlayKind.BLINK)
         assert backend._widgets and backend._widgets[0].isVisible()
 
-        # Routine tracking frames emitting visible=False must not cancel an active preview.
+        # Routine tracking frames (including blink confirmations) must not cancel an active preview.
+        backend.preview_once(style, OverlayKind.BREAK_20_20_20, break_seconds=25)
+        assert backend._widgets and backend._widgets[0].isVisible()
         backend.apply(OverlayCommand(visible=False), style)
+        backend.apply(OverlayCommand(visible=False, confirm_blink=True), style)
+        backend.apply(OverlayCommand(visible=True, kind=OverlayKind.BLINK), style)
         assert backend._widgets[0].isVisible()
+        assert backend._widgets[0]._command.kind == OverlayKind.BREAK_20_20_20
     finally:
         backend.close()
 

@@ -72,7 +72,7 @@ class AnimatedEyeOverlayWidget(QWidget):
         flags = (
             Qt.WindowType.FramelessWindowHint
             | Qt.WindowType.WindowStaysOnTopHint
-            | Qt.WindowType.Tool
+            | Qt.WindowType.ToolTip
             | Qt.WindowType.WindowDoesNotAcceptFocus
         )
         if click_through:
@@ -82,6 +82,7 @@ class AnimatedEyeOverlayWidget(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, True)
         if was_visible:
             self.show()
+            self.raise_()
 
     @staticmethod
     def _caption_font(style: OverlayConfig) -> QFont:
@@ -152,6 +153,7 @@ class AnimatedEyeOverlayWidget(QWidget):
         if was_hidden:
             self._anim_start = now
             self.show()
+        self.raise_()
         if not self._timer.isActive():
             self._timer.start()
         self.update()

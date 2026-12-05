@@ -114,11 +114,12 @@ class X11OverlayBackend:
             w.apply_state(hide_cmd, OverlayConfig())
 
     def apply(self, command: OverlayCommand, style: OverlayConfig) -> None:
-        if command.visible or command.confirm_blink:
-            self._preview_timer.stop()
-        elif self._preview_timer.isActive():
-            # Do not let routine visible=False tracking frames kill an active preview.
+        if self._preview_timer.isActive():
+            # Keep an explicit user preview uninterrupted until it times out or is clicked.
             return
+        self._render(command, style)
+
+    def _render(self, command: OverlayCommand, style: OverlayConfig) -> None:
         screens = self._target_screens(style.monitor)
         if not screens:
             return
@@ -143,23 +144,26 @@ class X11OverlayBackend:
                 style.margin_px,
             )
             widget.move(QPoint(x, y))
+            widget.raise_()
 
     def preview_once(
         self,
         style: OverlayConfig,
         kind: OverlayKind = OverlayKind.BLINK,
+        break_seconds: int = 20,
     ) -> None:
         cmd = OverlayCommand(
             visible=True,
             kind=kind,
             intensity=1.0,
             click_through=False,
-            remaining_seconds=20 if kind == OverlayKind.BREAK_20_20_20 else 0,
-            message="Look 20 ft away (20s)"
+            remaining_seconds=break_seconds if kind == OverlayKind.BREAK_20_20_20 else 0,
+            message=f"Look 20 ft away ({break_seconds}s) — click to close"
             if kind == OverlayKind.BREAK_20_20_20
             else "Blink preview (click to close)",
         )
-        self.apply(cmd, style)
+        self._preview_timer.stop()
+        self._render(cmd, style)
         self._preview_timer.start(5000)
 
     def close(self) -> None:

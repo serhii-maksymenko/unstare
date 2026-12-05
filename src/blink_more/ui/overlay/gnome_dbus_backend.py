@@ -91,20 +91,18 @@ class GnomeDbusOverlayBackend:
             self._fallback.apply(command, style)
             return
 
+        if time.monotonic() < self._preview_until:
+            return
+
         if command.confirm_blink:
-            self._preview_until = 0.0
             if not self._call_ext("ConfirmBlink"):
                 self._fallback.apply(command, style)
             return
 
         if not command.visible:
-            if time.monotonic() < self._preview_until:
-                return
             if not self._call_ext("Hide"):
                 self._fallback.apply(command, style)
             return
-
-        self._preview_until = 0.0
 
         ok = self._call_ext(
             "Show",
@@ -125,9 +123,10 @@ class GnomeDbusOverlayBackend:
         self,
         style: OverlayConfig,
         kind: OverlayKind = OverlayKind.BLINK,
+        break_seconds: int = 20,
     ) -> None:
         if not self._extension_ready:
-            self._fallback.preview_once(style, kind)
+            self._fallback.preview_once(style, kind, break_seconds=break_seconds)
             return
         self._preview_until = time.monotonic() + 5.0
         self._call_ext(

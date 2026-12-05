@@ -20,6 +20,7 @@ class OverlayBackend(Protocol):
         self,
         style: OverlayConfig,
         kind: OverlayKind = OverlayKind.BLINK,
+        break_seconds: int = 20,
     ) -> None: ...
 
     def close(self) -> None: ...
