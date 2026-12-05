@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from blink_more.system.autostart import AutostartManager
+from blink_more.system.autostart import AutostartManager, default_exec_cmd
 from blink_more.system.desktop_state import (
     parse_idle_ms,
     parse_pactl_call_active,
@@ -22,10 +22,21 @@ def test_autostart_enable_disable(tmp_path: Path) -> None:
     assert mgr.is_enabled()
     content = mgr.desktop_file.read_text(encoding="utf-8")
     assert "Exec=/usr/bin/python3 -m blink_more" in content
+    assert "Icon=blink-more" in content
     assert "X-GNOME-Autostart-enabled=true" in content
 
     mgr.set_enabled(False)
     assert not mgr.is_enabled()
+
+
+def test_default_exec_cmd_prefers_installed_binary(tmp_path: Path) -> None:
+    fake_bin = tmp_path / "blink-more"
+    fake_bin.write_text("#!/bin/sh\n", encoding="utf-8")
+    fake_bin.chmod(0o755)
+    assert default_exec_cmd(installed_bin=fake_bin) == [str(fake_bin)]
+
+    missing = tmp_path / "does-not-exist"
+    assert default_exec_cmd(installed_bin=missing)[1:] == ["-m", "blink_more"]
 
 
 def test_single_instance_lock_blocks_second_holder(tmp_path: Path) -> None:

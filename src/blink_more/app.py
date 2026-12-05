@@ -403,6 +403,7 @@ def main() -> int:
 
     app = QApplication(sys.argv)
     app.setApplicationName("Blink More")
+    app.setDesktopFileName("blink-more")
     app.setQuitOnLastWindowClosed(False)
 
     if not QSystemTrayIcon_available():

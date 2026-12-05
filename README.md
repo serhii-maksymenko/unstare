@@ -10,7 +10,28 @@ A lightweight, local-first Ubuntu desktop assistant that monitors your blink rat
 - **Configurable animated eye overlay:** Choose monitor (`Active`, `Primary`, `Secondary`, `All`), 9-point screen position, size, opacity, theme, and dismissal friction (`Blink to dismiss`, `Passive`, `Manual`, `Escalating`) without stealing keyboard focus.
 - **Ubuntu 24.04 & 26.04 ready:** Python 3.12 managed via `uv`, with interchangeable X11 and GNOME Wayland overlay backends.
 
-## Quick Start
+## Install as an Ubuntu Desktop App
+
+Install Blink More into an isolated Python 3.12 `uv` tool environment with an Ubuntu App Launcher entry & icon (survives Ubuntu 26.04's Python 3.14 upgrade):
+
+```bash
+make install
+```
+
+After pulling updates or making changes:
+
+```bash
+git pull
+make update
+```
+
+To uninstall (keeps your saved config & local stats):
+
+```bash
+make uninstall
+```
+
+## Run From Source (Development)
 
 ```bash
 uv sync --python 3.12

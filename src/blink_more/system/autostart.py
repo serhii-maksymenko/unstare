@@ -16,8 +16,16 @@ def default_autostart_dir() -> Path:
     return base / "autostart"
 
 
+def default_exec_cmd(installed_bin: Path | None = None) -> list[str]:
+    """Prefer installed ~/.local/bin/blink-more when present, else current Python module."""
+    candidate = installed_bin or (Path.home() / ".local" / "bin" / "blink-more")
+    if candidate.exists() and os.access(candidate, os.X_OK):
+        return [str(candidate)]
+    return [sys.executable, "-m", "blink_more"]
+
+
 def build_desktop_entry(exec_cmd: list[str] | None = None) -> str:
-    cmd = exec_cmd or [sys.executable, "-m", "blink_more"]
+    cmd = exec_cmd or default_exec_cmd()
     exec_line = " ".join(shlex.quote(part) for part in cmd)
     return (
         "[Desktop Entry]\n"
@@ -25,6 +33,7 @@ def build_desktop_entry(exec_cmd: list[str] | None = None) -> str:
         "Name=Blink More\n"
         "Comment=Low-resource local blink and eye-care assistant\n"
         f"Exec={exec_line}\n"
+        "Icon=blink-more\n"
         "Terminal=false\n"
         "X-GNOME-Autostart-enabled=true\n"
     )
