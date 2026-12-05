@@ -33,6 +33,7 @@ from blink_more.domain.models import (
     OverlayKind,
     OverlayPosition,
     OverlayTheme,
+    StartupCameraMode,
 )
 from blink_more.storage.stats_db import StatsRepository
 from blink_more.vision.camera import CameraDevice
@@ -98,6 +99,16 @@ class SettingsWindow(QDialog):
 
         self._autostart_cb = QCheckBox("Launch Blink More automatically on login")
         form.addRow("Startup:", self._autostart_cb)
+
+        self._startup_mode_combo = QComboBox()
+        self._startup_mode_combo.addItem(
+            "Prompt before starting camera (Recommended)", StartupCameraMode.PROMPT
+        )
+        self._startup_mode_combo.addItem("Start paused in tray", StartupCameraMode.PAUSED)
+        self._startup_mode_combo.addItem(
+            "Start tracking automatically", StartupCameraMode.AUTO_START
+        )
+        form.addRow("On app startup:", self._startup_mode_combo)
 
         self._camera_combo = QComboBox()
         form.addRow("Camera device:", self._camera_combo)
@@ -322,6 +333,7 @@ class SettingsWindow(QDialog):
         self._cameras = cameras
 
         self._autostart_cb.setChecked(config.launch_on_startup)
+        self._select_combo_data(self._startup_mode_combo, config.camera.startup_mode)
 
         self._camera_combo.clear()
         if cameras:
@@ -416,6 +428,7 @@ class SettingsWindow(QDialog):
     def _collect_config(self) -> AppConfig:
         cfg = AppConfig.from_dict(self._config.to_dict())
         cfg.launch_on_startup = self._autostart_cb.isChecked()
+        cfg.camera.startup_mode = self._startup_mode_combo.currentData()
         cam_idx = self._camera_combo.currentData()
         if isinstance(cam_idx, int):
             cfg.camera.device_index = cam_idx

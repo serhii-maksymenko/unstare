@@ -48,6 +48,12 @@ class NoFaceBehavior(StrEnum):
     TIMER_FALLBACK = "timer_fallback"
 
 
+class StartupCameraMode(StrEnum):
+    PROMPT = "prompt"
+    PAUSED = "paused"
+    AUTO_START = "auto_start"
+
+
 class PauseReason(StrEnum):
     NONE = "none"
     NO_CONSENT = "no_consent"

@@ -6,13 +6,19 @@ from pathlib import Path
 
 from blink_more.config.schema import AppConfig
 from blink_more.config.store import ConfigStore
-from blink_more.domain.models import FrictionMode, MonitorTarget, OverlayPosition
+from blink_more.domain.models import (
+    FrictionMode,
+    MonitorTarget,
+    OverlayPosition,
+    StartupCameraMode,
+)
 
 
 def test_store_returns_defaults_for_missing_or_corrupt_file(tmp_path: Path) -> None:
     store = ConfigStore(tmp_path / "config.json")
     cfg = store.load()
     assert cfg.camera.consent_granted is False
+    assert cfg.camera.startup_mode == StartupCameraMode.PROMPT
     assert cfg.overlay.position == OverlayPosition.TOP_RIGHT
 
     store.path.write_text("{not valid json", encoding="utf-8")
@@ -23,12 +29,14 @@ def test_store_roundtrip_and_clamping(tmp_path: Path) -> None:
     store = ConfigStore(tmp_path / "nested" / "config.json")
     cfg = AppConfig()
     cfg.camera.consent_granted = True
+    cfg.camera.startup_mode = StartupCameraMode.PAUSED
     cfg.reminder.friction_mode = FrictionMode.ESCALATING
     cfg.overlay.monitor = MonitorTarget.PRIMARY
     store.save(cfg)
 
     loaded = store.load()
     assert loaded.camera.consent_granted is True
+    assert loaded.camera.startup_mode == StartupCameraMode.PAUSED
     assert loaded.reminder.friction_mode == FrictionMode.ESCALATING
     assert loaded.overlay.monitor == MonitorTarget.PRIMARY
 

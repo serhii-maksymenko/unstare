@@ -20,6 +20,7 @@ from blink_more.domain.models import (
     OverlayCommand,
     OverlayKind,
     PauseReason,
+    StartupCameraMode,
 )
 from blink_more.domain.policy import PolicyEvaluator
 from blink_more.domain.reminder_engine import ReminderEngine
@@ -104,7 +105,18 @@ class BlinkMoreController(QObject):
         self._sample_received.connect(self._on_eye_sample)
         self._camera_error_received.connect(self._on_camera_error)
 
-        self._manual_paused = not self._config.camera.auto_start_tracking_on_launch
+        startup_mode = self._config.camera.startup_mode
+        if startup_mode == StartupCameraMode.AUTO_START and self._config.camera.consent_granted:
+            self._session_consent_granted = True
+            self._manual_paused = False
+        elif startup_mode == StartupCameraMode.PAUSED:
+            self._session_consent_granted = self._config.camera.consent_granted
+            self._manual_paused = True
+        else:
+            # StartupCameraMode.PROMPT (default): always ask before opening camera.
+            self._session_consent_granted = False
+            self._manual_paused = False
+
         self._snooze_until: float | None = None
         self._camera_retry_after = 0.0
         self._pause_reason = PauseReason.NO_CONSENT
@@ -141,7 +153,11 @@ class BlinkMoreController(QObject):
         self._tray.show()
         self._tick_timer.start()
         self._on_second_tick()
-        if not self._config.camera.consent_granted:
+        should_prompt = self._config.camera.startup_mode == StartupCameraMode.PROMPT or (
+            self._config.camera.startup_mode == StartupCameraMode.AUTO_START
+            and not self._config.camera.consent_granted
+        )
+        if should_prompt and not self._session_consent_granted:
             QTimer.singleShot(350, self._prompt_camera_consent)
 
     def shutdown(self) -> None:
@@ -160,10 +176,11 @@ class BlinkMoreController(QObject):
         cam_label = f"{cams[0].name} ({cams[0].path})" if cams else "/dev/video0"
         dlg = CameraPermissionDialog(cam_label)
         if dlg.exec() == QDialog.DialogCode.Accepted:
+            self._session_consent_granted = True
             self._config.camera.consent_granted = True
             self._manual_paused = False
             self._config_store.save(self._config)
-            logger.info("Camera consent granted by user")
+            logger.info("Camera consent granted by user for this session")
             if self._settings_win is not None:
                 self._settings_win.refresh_from_config(self._config, list_cameras())
             self._on_second_tick()
@@ -243,7 +260,7 @@ class BlinkMoreController(QObject):
         desktop_state = self._desktop.sample(now, camera_available=camera_ok)
         reason = self._policy.evaluate(
             desktop_state,
-            consent_granted=self._config.camera.consent_granted,
+            consent_granted=self._session_consent_granted,
             manual_paused=self._manual_paused,
             snooze_until=self._snooze_until,
         )
@@ -252,7 +269,7 @@ class BlinkMoreController(QObject):
 
         # Start or release /dev/video* based on policy (unless calibration preview is open).
         calibration_open = self._calibration_dlg is not None and self._calibration_dlg.isVisible()
-        if tracking_active or (calibration_open and self._config.camera.consent_granted):
+        if tracking_active or (calibration_open and self._session_consent_granted):
             if not self._worker.is_running:
                 self._worker.start()
         else:
@@ -323,7 +340,7 @@ class BlinkMoreController(QObject):
         self._tray.update_status(
             visual_state=state,
             status_text=text,
-            consent_granted=self._config.camera.consent_granted,
+            consent_granted=self._session_consent_granted,
             manual_paused=self._manual_paused,
         )
 
@@ -346,9 +363,9 @@ class BlinkMoreController(QObject):
         self._settings_win.activateWindow()
 
     def _open_calibration(self) -> None:
-        if not self._config.camera.consent_granted:
+        if not self._session_consent_granted:
             self._prompt_camera_consent()
-            if not self._config.camera.consent_granted:
+            if not self._session_consent_granted:
                 return
 
         if self._calibration_dlg is None:

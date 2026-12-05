@@ -12,6 +12,7 @@ from blink_more.domain.models import (
     NoFaceBehavior,
     OverlayPosition,
     OverlayTheme,
+    StartupCameraMode,
 )
 
 
@@ -55,7 +56,7 @@ class CameraConfig:
     active_fps: float = 15.0
     searching_fps: float = 2.0
     consent_granted: bool = False
-    auto_start_tracking_on_launch: bool = True
+    startup_mode: StartupCameraMode = StartupCameraMode.PROMPT
 
 
 @dataclass
@@ -149,7 +150,11 @@ class AppConfig:
                 active_fps=_clamp_float(cam.get("active_fps"), 15.0, 8.0, 30.0),
                 searching_fps=_clamp_float(cam.get("searching_fps"), 2.0, 0.5, 10.0),
                 consent_granted=_bool(cam.get("consent_granted"), False),
-                auto_start_tracking_on_launch=_bool(cam.get("auto_start_tracking_on_launch"), True),
+                startup_mode=_enum(
+                    StartupCameraMode,
+                    cam.get("startup_mode"),
+                    StartupCameraMode.PROMPT,
+                ),
             ),
             detection=DetectionConfig(
                 sensitivity=_clamp_float(det.get("sensitivity"), 0.5, 0.0, 1.0),
