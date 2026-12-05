@@ -32,3 +32,15 @@ Concise log of key technical choices for `blink-more` so future changes stay con
 
 - **Context:** Stats help verify whether blink habits improve, without turning the app into a surveillance log.
 - **Decision:** Store only hourly/daily aggregate counters (blink count, active tracking minutes, reminder count, break count) in `~/.local/share/blink-more/stats.db`. Never persist video frames or raw facial coordinates.
+
+## 2026-12-06 — Empirical Side-Angle Camera Baseline (Diagnostic Findings)
+
+- **Context:** Tested `/dev/video0` (`640x360` YUYV) in low evening light while looking at the external monitor (`~+39°` head yaw).
+- **Findings:**
+  - `100.0%` face detection rate (`108/108` frames) at `+39.3°` median yaw (`+18°` to `+42.5°`).
+  - Camera-facing eye (`eyeBlinkRight`) had a very clean open baseline (`p50=0.073`) and sharp blink peaks (`max=0.809`), while the off-axis eye (`eyeBlinkLeft`) had a higher open baseline (`p50=0.201`) due to foreshortening.
+  - Low-light auto-exposure naturally reduced camera delivery to `~14.3 FPS`; rate limiting should use a slight tolerance (`0.85 * interval`) so frames aren't unnecessarily skipped in low light.
+  - EAR must be computed in aspect-corrected pixel coordinates (not raw normalized `(x, y)` on 16:9 frames).
+  - Resource usage: `3.08%` total CPU (`37%` of 1 logical thread), `204 MiB` peak RSS, **`0 MiB` NVIDIA RTX 2060 VRAM**, and `/dev/video0` released cleanly immediately on stop.
+- **Decision:** Weight the camera-facing eye higher based on head yaw, subtract per-eye open baseline (learned via calibration / slow adaptive floor), and require clean rise-and-fall pulse confirmation.
+

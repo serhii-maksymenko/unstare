@@ -26,4 +26,5 @@ assets/models/*.task
 .vscode/
 .idea/
 .DS_Store
+.bash_history
 *~
