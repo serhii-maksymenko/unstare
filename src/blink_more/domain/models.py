@@ -54,6 +54,12 @@ class StartupCameraMode(StrEnum):
     AUTO_START = "auto_start"
 
 
+class FullscreenBehavior(StrEnum):
+    SAFE_OVERLAY = "safe_overlay"
+    PAUSE = "pause"
+    NORMAL = "normal"
+
+
 class PauseReason(StrEnum):
     NONE = "none"
     NO_CONSENT = "no_consent"

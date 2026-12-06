@@ -69,7 +69,14 @@ class BreakTimer:
             seconds_until_break=remaining,
         )
 
-    def tick(self, now: float, tracking_active: bool, user_present: bool) -> BreakUpdate:
+    def tick(
+        self,
+        now: float,
+        tracking_active: bool,
+        user_present: bool,
+        *,
+        defer_break: bool = False,
+    ) -> BreakUpdate:
         if self._last_ts is None:
             self._last_ts = now
 
@@ -117,6 +124,13 @@ class BreakTimer:
 
         self._work_elapsed += dt
         if self._work_elapsed >= self._work_target_sec():
+            if defer_break:
+                self._work_elapsed = self._work_target_sec()
+                return BreakUpdate(
+                    command=OverlayCommand(visible=False),
+                    active=False,
+                    seconds_until_break=0,
+                )
             self._break_active = True
             self._break_remaining = float(self._cfg.break_duration_seconds)
             return self._active_update()

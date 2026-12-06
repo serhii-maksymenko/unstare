@@ -110,3 +110,20 @@ def test_brief_face_loss_grace_vs_extended_absence() -> None:
     engine.update(7.0, True, False)
     upd = engine.update(9.5, True, False)
     assert not upd.command.visible
+
+
+def test_safe_fullscreen_forces_click_through_and_blink_dismiss() -> None:
+    cfg = ReminderConfig(
+        max_stare_seconds=5.0,
+        friction_mode=FrictionMode.MANUAL,
+    )
+    engine = ReminderEngine(cfg)
+    engine.update(0.0, True, True, safe_fullscreen=True)
+    upd = engine.update(5.0, True, True, safe_fullscreen=True)
+    assert upd.command.visible is True
+    assert upd.command.click_through is True
+
+    # Even though configured mode is MANUAL, safe_fullscreen allows blink-to-dismiss.
+    dismissed = engine.update(6.0, True, True, blink=_blink(6.0), safe_fullscreen=True)
+    assert dismissed.command.visible is False
+    assert dismissed.dismissed_by_blink is True

@@ -52,3 +52,20 @@ def test_break_skip_and_away_reset() -> None:
         t += 5.0
         upd = timer.tick(t, tracking_active=True, user_present=False)
     assert upd.seconds_until_break == 300
+
+
+def test_break_deferred_during_fullscreen_then_triggers_on_exit() -> None:
+    timer = BreakTimer(
+        BreakConfig(enabled=True, work_interval_minutes=5, break_duration_seconds=20)
+    )
+    t = 0.0
+    for _ in range(62):
+        upd = timer.tick(t, tracking_active=True, user_present=True, defer_break=True)
+        assert upd.active is False
+        assert upd.command.visible is False
+        t += 5.0
+
+    # Once fullscreen ends, the deferred break starts immediately.
+    upd = timer.tick(t, tracking_active=True, user_present=True, defer_break=False)
+    assert upd.active is True
+    assert upd.command.visible is True

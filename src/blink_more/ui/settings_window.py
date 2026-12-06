@@ -25,9 +25,10 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from blink_more.config.schema import AppConfig
+from blink_more.config.schema import FULLSCREEN_CORNERS, AppConfig
 from blink_more.domain.models import (
     FrictionMode,
+    FullscreenBehavior,
     MonitorTarget,
     NoFaceBehavior,
     OverlayKind,
@@ -133,7 +134,30 @@ class SettingsWindow(QDialog):
         self._idle_spin.setRange(15, 1800)
         self._idle_spin.setSuffix(" s")
         self._pause_call_cb = QCheckBox("Pause during audio/video calls (active microphone)")
-        self._pause_fullscreen_cb = QCheckBox("Pause while fullscreen app is active")
+
+        self._fullscreen_mode_combo = QComboBox()
+        self._fullscreen_mode_combo.addItem(
+            "Fullscreen-safe (corner, click-through, defer breaks)",
+            FullscreenBehavior.SAFE_OVERLAY,
+        )
+        self._fullscreen_mode_combo.addItem(
+            "Pause & release camera",
+            FullscreenBehavior.PAUSE,
+        )
+        self._fullscreen_mode_combo.addItem(
+            "Normal (keep regular overlay)",
+            FullscreenBehavior.NORMAL,
+        )
+        self._fullscreen_mode_combo.currentIndexChanged.connect(self._sync_fullscreen_controls)
+
+        self._fullscreen_corner_combo = QComboBox()
+        for corner in FULLSCREEN_CORNERS:
+            self._fullscreen_corner_combo.addItem(corner.value.replace("_", " ").title(), corner)
+
+        self._fullscreen_defer_breaks_cb = QCheckBox("Defer 20-20-20 breaks while fullscreen")
+        self._fullscreen_audio_cue_cb = QCheckBox(
+            "Play subtle sound cue on fullscreen blink reminder"
+        )
         self._active_hours_cb = QCheckBox("Only track during active hours")
 
         hours_row = QHBoxLayout()
@@ -153,10 +177,19 @@ class SettingsWindow(QDialog):
         form.addRow("", self._pause_idle_cb)
         form.addRow("Idle timeout:", self._idle_spin)
         form.addRow("", self._pause_call_cb)
-        form.addRow("", self._pause_fullscreen_cb)
+        form.addRow("Fullscreen apps:", self._fullscreen_mode_combo)
+        form.addRow("Fullscreen corner:", self._fullscreen_corner_combo)
+        form.addRow("", self._fullscreen_defer_breaks_cb)
+        form.addRow("", self._fullscreen_audio_cue_cb)
         form.addRow("Schedule:", self._active_hours_cb)
         form.addRow("Active hours:", hours_row)
         return page
+
+    def _sync_fullscreen_controls(self) -> None:
+        is_safe = self._fullscreen_mode_combo.currentData() == FullscreenBehavior.SAFE_OVERLAY
+        self._fullscreen_corner_combo.setEnabled(is_safe)
+        self._fullscreen_defer_breaks_cb.setEnabled(is_safe)
+        self._fullscreen_audio_cue_cb.setEnabled(is_safe)
 
     def _build_detection_tab(self) -> QWidget:
         page = QWidget()
@@ -351,7 +384,11 @@ class SettingsWindow(QDialog):
         self._pause_idle_cb.setChecked(config.policy.pause_on_idle)
         self._idle_spin.setValue(config.policy.idle_timeout_seconds)
         self._pause_call_cb.setChecked(config.policy.pause_on_call)
-        self._pause_fullscreen_cb.setChecked(config.policy.pause_on_fullscreen)
+        self._select_combo_data(self._fullscreen_mode_combo, config.policy.fullscreen_behavior)
+        self._select_combo_data(self._fullscreen_corner_combo, config.policy.fullscreen_corner)
+        self._fullscreen_defer_breaks_cb.setChecked(config.policy.fullscreen_defer_breaks)
+        self._fullscreen_audio_cue_cb.setChecked(config.policy.fullscreen_audio_cue)
+        self._sync_fullscreen_controls()
         self._active_hours_cb.setChecked(config.policy.active_hours_enabled)
         self._start_hour_spin.setValue(config.policy.active_start_hour)
         self._end_hour_spin.setValue(config.policy.active_end_hour)
@@ -438,7 +475,10 @@ class SettingsWindow(QDialog):
         cfg.policy.pause_on_idle = self._pause_idle_cb.isChecked()
         cfg.policy.idle_timeout_seconds = int(self._idle_spin.value())
         cfg.policy.pause_on_call = self._pause_call_cb.isChecked()
-        cfg.policy.pause_on_fullscreen = self._pause_fullscreen_cb.isChecked()
+        cfg.policy.fullscreen_behavior = self._fullscreen_mode_combo.currentData()
+        cfg.policy.fullscreen_corner = self._fullscreen_corner_combo.currentData()
+        cfg.policy.fullscreen_defer_breaks = self._fullscreen_defer_breaks_cb.isChecked()
+        cfg.policy.fullscreen_audio_cue = self._fullscreen_audio_cue_cb.isChecked()
         cfg.policy.active_hours_enabled = self._active_hours_cb.isChecked()
         cfg.policy.active_start_hour = int(self._start_hour_spin.value())
         cfg.policy.active_end_hour = int(self._end_hour_spin.value())

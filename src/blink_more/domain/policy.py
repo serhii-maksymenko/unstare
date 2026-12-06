@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from blink_more.config.schema import PolicyConfig
-from blink_more.domain.models import DesktopState, PauseReason
+from blink_more.domain.models import DesktopState, FullscreenBehavior, PauseReason
 
 
 def is_within_active_hours(local_hour: int, start_hour: int, end_hour: int) -> bool:
@@ -44,7 +44,7 @@ class PolicyEvaluator:
             return PauseReason.USER_IDLE
         if self._cfg.pause_on_call and state.call_active:
             return PauseReason.CALL_ACTIVE
-        if self._cfg.pause_on_fullscreen and state.fullscreen_active:
+        if self._cfg.fullscreen_behavior == FullscreenBehavior.PAUSE and state.fullscreen_active:
             return PauseReason.FULLSCREEN_APP
         if self._cfg.active_hours_enabled and not is_within_active_hours(
             state.local_hour,

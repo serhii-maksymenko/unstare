@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from blink_more.config.schema import PolicyConfig
-from blink_more.domain.models import DesktopState, PauseReason
+from blink_more.domain.models import DesktopState, FullscreenBehavior, PauseReason
 from blink_more.domain.policy import PolicyEvaluator, is_within_active_hours
 
 
@@ -13,7 +13,12 @@ def _state(**overrides: object) -> DesktopState:
 
 
 def test_policy_priority_order() -> None:
-    ev = PolicyEvaluator(PolicyConfig(idle_timeout_seconds=60))
+    ev = PolicyEvaluator(
+        PolicyConfig(
+            idle_timeout_seconds=60,
+            fullscreen_behavior=FullscreenBehavior.PAUSE,
+        )
+    )
     assert (
         ev.evaluate(_state(), consent_granted=False, manual_paused=False) == PauseReason.NO_CONSENT
     )
@@ -45,6 +50,19 @@ def test_policy_priority_order() -> None:
         == PauseReason.CAMERA_UNAVAILABLE
     )
     assert ev.evaluate(_state(), consent_granted=True, manual_paused=False) == PauseReason.NONE
+
+
+def test_fullscreen_safe_and_normal_keep_tracking_active() -> None:
+    for behavior in (FullscreenBehavior.SAFE_OVERLAY, FullscreenBehavior.NORMAL):
+        ev = PolicyEvaluator(PolicyConfig(fullscreen_behavior=behavior))
+        assert (
+            ev.evaluate(
+                _state(fullscreen_active=True),
+                consent_granted=True,
+                manual_paused=False,
+            )
+            == PauseReason.NONE
+        )
 
 
 def test_active_hours_normal_and_overnight() -> None:

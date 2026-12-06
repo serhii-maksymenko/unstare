@@ -37,7 +37,7 @@
 | `domain/` | Blink state machine (side-angle weighted blendshapes + EAR), reminder/friction logic, 20-20-20 break timer, auto-pause policy, calibration math. | Python stdlib only. Timestamps injected as arguments. |
 | `config/` | Typed dataclass configuration (`schema.py`) and atomic JSON store (`store.py`, `~/.config/blink-more/config.json`). | Python stdlib only. |
 | `vision/` | V4L2 camera enumeration & capture (`640x360` YUYV), adaptive FPS throttling, CPU-only MediaPipe Face Landmarker worker producing `EyeSample`. | `cv2`, `mediapipe`, `numpy`, `domain.models`. |
-| `system/` | XDG autostart file, GNOME D-Bus screen-lock & idle monitoring, fullscreen/active-call detection, camera permission state. | Stdlib, D-Bus/subprocess helpers. |
+| `system/` | XDG autostart file, GNOME D-Bus screen-lock & idle monitoring, fullscreen/active-call detection, optional PipeWire audio cue, single-instance lock. | Stdlib, D-Bus/subprocess helpers. |
 | `storage/` | Local SQLite DB (`~/.local/share/blink-more/stats.db`) storing hourly/daily blink and break aggregates (never images/frames). | `sqlite3`, `domain.models`. |
 | `ui/` | Thin PySide6 tray icon, settings tabs, permission & calibration dialogs, and `OverlayBackend` implementations. | `PySide6`, `domain.models`, `config`. |
 | `gnome-extension/` | Tiny GNOME Shell extension (`blink-more@local`) controlled over D-Bus for native positioned overlays on Ubuntu 26.04 Wayland. | GJS / GNOME Shell APIs. |

@@ -8,6 +8,7 @@ from blink_more.config.schema import AppConfig
 from blink_more.config.store import ConfigStore
 from blink_more.domain.models import (
     FrictionMode,
+    FullscreenBehavior,
     MonitorTarget,
     OverlayPosition,
     StartupCameraMode,
@@ -51,3 +52,12 @@ def test_store_roundtrip_and_clamping(tmp_path: Path) -> None:
     assert clamped.overlay.position == OverlayPosition.TOP_RIGHT
     assert clamped.reminder.max_stare_seconds == 3.0
     assert clamped.reminder.friction_mode == FrictionMode.BLINK_TO_DISMISS
+
+    # Verify legacy pause_on_fullscreen migration and corner validation.
+    legacy_pause = AppConfig.from_dict({"policy": {"pause_on_fullscreen": True}})
+    assert legacy_pause.policy.fullscreen_behavior == FullscreenBehavior.PAUSE
+    legacy_normal = AppConfig.from_dict(
+        {"policy": {"pause_on_fullscreen": False, "fullscreen_corner": "center"}}
+    )
+    assert legacy_normal.policy.fullscreen_behavior == FullscreenBehavior.NORMAL
+    assert legacy_normal.policy.fullscreen_corner == OverlayPosition.TOP_RIGHT

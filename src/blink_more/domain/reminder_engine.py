@@ -91,6 +91,8 @@ class ReminderEngine:
         tracking_active: bool,
         face_detected: bool,
         blink: BlinkEvent | None = None,
+        *,
+        safe_fullscreen: bool = False,
     ) -> ReminderUpdate:
         if self._last_ts is None:
             self._last_ts = now
@@ -149,7 +151,8 @@ class ReminderEngine:
             assert self._overlay_started_ts is not None
             shown_for = max(0.0, now - self._overlay_started_ts)
 
-            if blink is not None and self._cfg.friction_mode != FrictionMode.MANUAL:
+            can_blink_dismiss = safe_fullscreen or self._cfg.friction_mode != FrictionMode.MANUAL
+            if blink is not None and can_blink_dismiss:
                 self._blinks_during_overlay += 1
                 required = (
                     self._cfg.required_blinks_to_dismiss
@@ -189,7 +192,7 @@ class ReminderEngine:
                 )
 
             if (
-                self._cfg.friction_mode != FrictionMode.MANUAL
+                (safe_fullscreen or self._cfg.friction_mode != FrictionMode.MANUAL)
                 and self._cfg.max_overlay_seconds > 0
                 and shown_for >= self._cfg.max_overlay_seconds
             ):
@@ -205,7 +208,11 @@ class ReminderEngine:
                 )
 
             return ReminderUpdate(
-                command=self._build_active_command(shown_for, effective_face_present),
+                command=self._build_active_command(
+                    shown_for,
+                    effective_face_present,
+                    safe_fullscreen=safe_fullscreen,
+                ),
                 blinks_per_minute=bpm,
                 seconds_since_blink=seconds_since_blink,
             )
@@ -225,7 +232,11 @@ class ReminderEngine:
                 self._overlay_started_ts = now
                 self._blinks_during_overlay = 0
                 return ReminderUpdate(
-                    command=self._build_active_command(0.0, effective_face_present),
+                    command=self._build_active_command(
+                        0.0,
+                        effective_face_present,
+                        safe_fullscreen=safe_fullscreen,
+                    ),
                     reminder_started=True,
                     blinks_per_minute=bpm,
                     seconds_since_blink=seconds_since_blink,
@@ -241,7 +252,17 @@ class ReminderEngine:
         self,
         shown_for: float,
         face_present: bool,
+        *,
+        safe_fullscreen: bool = False,
     ) -> OverlayCommand:
+        if safe_fullscreen:
+            return OverlayCommand(
+                visible=True,
+                kind=OverlayKind.BLINK,
+                intensity=0.80,
+                click_through=True,
+                message="Blink",
+            )
         mode = self._cfg.friction_mode
         if mode == FrictionMode.PASSIVE:
             return OverlayCommand(

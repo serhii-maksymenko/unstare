@@ -10,13 +10,15 @@ import time
 from PySide6.QtCore import QObject, QTimer, Signal
 from PySide6.QtWidgets import QApplication, QDialog, QMessageBox
 
-from blink_more.config.schema import AppConfig
+from blink_more.config.schema import AppConfig, OverlayConfig
 from blink_more.config.store import ConfigStore
 from blink_more.domain.blink_detector import BlinkDetector, BlinkDetectorParams
 from blink_more.domain.break_timer import BreakTimer
 from blink_more.domain.models import (
     CalibrationProfile,
     EyeSample,
+    FullscreenBehavior,
+    MonitorTarget,
     OverlayCommand,
     OverlayKind,
     PauseReason,
@@ -29,6 +31,7 @@ from blink_more.system.autostart import AutostartManager
 from blink_more.system.desktop_state import DesktopStateMonitor
 from blink_more.system.logging_setup import configure_logging
 from blink_more.system.single_instance import SingleInstanceLock
+from blink_more.system.sound_cue import play_soft_blink_cue
 from blink_more.ui.calibration_dialog import CalibrationDialog
 from blink_more.ui.overlay.gnome_dbus_backend import create_overlay_backend
 from blink_more.ui.permission_dialog import CameraPermissionDialog
@@ -123,6 +126,7 @@ class BlinkMoreController(QObject):
         self._last_face_detected = False
         self._last_bpm = 0.0
         self._break_active = False
+        self._safe_fullscreen = False
 
         # Buffered stats counters flushed every 10s.
         self._pending_blinks = 0
@@ -225,6 +229,19 @@ class BlinkMoreController(QObject):
         self._last_face_detected = False
         self._on_second_tick()
 
+    def _effective_overlay_style(self) -> OverlayConfig:
+        base = self._config.overlay
+        if not self._safe_fullscreen:
+            return base
+        return OverlayConfig(
+            position=self._config.policy.fullscreen_corner,
+            monitor=MonitorTarget.ACTIVE,
+            margin_px=base.margin_px,
+            size_px=base.size_px,
+            opacity=base.opacity,
+            theme=base.theme,
+        )
+
     def _on_eye_sample(self, sample_obj: object) -> None:
         if not isinstance(sample_obj, EyeSample):
             return
@@ -241,15 +258,18 @@ class BlinkMoreController(QObject):
             tracking_active=tracking_active,
             face_detected=snap.face_detected,
             blink=snap.blink_event,
+            safe_fullscreen=self._safe_fullscreen,
         )
         self._last_bpm = rem.blinks_per_minute
         if rem.reminder_started:
             self._pending_reminders_shown += 1
+            if self._safe_fullscreen and self._config.policy.fullscreen_audio_cue:
+                play_soft_blink_cue()
         if rem.dismissed_by_blink:
             self._pending_blink_dismissed += 1
 
         if not self._break_active:
-            self._overlay.apply(rem.command, self._config.overlay)
+            self._overlay.apply(rem.command, self._effective_overlay_style())
 
     def _on_second_tick(self) -> None:
         now = time.monotonic()
@@ -266,6 +286,11 @@ class BlinkMoreController(QObject):
         )
         self._pause_reason = reason
         tracking_active = reason == PauseReason.NONE
+        self._safe_fullscreen = (
+            tracking_active
+            and desktop_state.fullscreen_active
+            and self._config.policy.fullscreen_behavior == FullscreenBehavior.SAFE_OVERLAY
+        )
 
         # Start or release /dev/video* based on policy (unless calibration preview is open).
         calibration_open = self._calibration_dlg is not None and self._calibration_dlg.isVisible()
@@ -280,24 +305,25 @@ class BlinkMoreController(QObject):
         if tracking_active and self._last_face_detected:
             self._pending_active_sec += 1
 
-        # Update 20-20-20 break timer.
+        # Update 20-20-20 break timer (defer break overlays during fullscreen-safe gaming mode).
         brk = self._break_timer.tick(
             now,
             tracking_active=tracking_active,
             user_present=self._last_face_detected or not desktop_state.screen_locked,
+            defer_break=self._safe_fullscreen and self._config.policy.fullscreen_defer_breaks,
         )
         was_break = self._break_active
         self._break_active = brk.active
         if brk.completed:
             self._pending_breaks_completed += 1
         if brk.active:
-            self._overlay.apply(brk.command, self._config.overlay)
+            self._overlay.apply(brk.command, self._effective_overlay_style())
         elif was_break:
-            self._overlay.apply(OverlayCommand(visible=False), self._config.overlay)
+            self._overlay.apply(OverlayCommand(visible=False), self._effective_overlay_style())
         elif not tracking_active:
             # Ensure reminder overlay hides cleanly when entering a paused state.
             rem = self._reminder.update(now, tracking_active=False, face_detected=False)
-            self._overlay.apply(rem.command, self._config.overlay)
+            self._overlay.apply(rem.command, self._effective_overlay_style())
 
         self._flush_stats(force=False)
         self._update_tray()
@@ -332,7 +358,8 @@ class BlinkMoreController(QObject):
             text = _PAUSE_LABELS.get(self._pause_reason, "Paused")
         elif self._last_face_detected:
             state = TrayVisualState.TRACKING
-            text = f"Tracking • {self._last_bpm:.0f} blinks/min"
+            mode_tag = " (Fullscreen safe)" if self._safe_fullscreen else ""
+            text = f"Tracking{mode_tag} • {self._last_bpm:.0f} blinks/min"
         else:
             state = TrayVisualState.NO_FACE
             text = "Tracking • Face not detected"

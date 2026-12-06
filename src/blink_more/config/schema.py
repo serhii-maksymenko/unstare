@@ -8,11 +8,19 @@ from typing import Any
 from blink_more.domain.models import (
     CalibrationProfile,
     FrictionMode,
+    FullscreenBehavior,
     MonitorTarget,
     NoFaceBehavior,
     OverlayPosition,
     OverlayTheme,
     StartupCameraMode,
+)
+
+FULLSCREEN_CORNERS = (
+    OverlayPosition.TOP_LEFT,
+    OverlayPosition.TOP_RIGHT,
+    OverlayPosition.BOTTOM_LEFT,
+    OverlayPosition.BOTTOM_RIGHT,
 )
 
 
@@ -108,7 +116,10 @@ class PolicyConfig:
     pause_on_idle: bool = True
     idle_timeout_seconds: int = 120
     pause_on_call: bool = True
-    pause_on_fullscreen: bool = True
+    fullscreen_behavior: FullscreenBehavior = FullscreenBehavior.SAFE_OVERLAY
+    fullscreen_corner: OverlayPosition = OverlayPosition.TOP_RIGHT
+    fullscreen_defer_breaks: bool = True
+    fullscreen_audio_cue: bool = False
     active_hours_enabled: bool = False
     active_start_hour: int = 9
     active_end_hour: int = 22
@@ -138,6 +149,30 @@ class AppConfig:
         ovl = _section(raw, "overlay")
         brk = _section(raw, "breaks")
         pol = _section(raw, "policy")
+
+        # Migrate legacy pause_on_fullscreen boolean when fullscreen_behavior is absent.
+        if "fullscreen_behavior" in pol:
+            fs_behavior = _enum(
+                FullscreenBehavior,
+                pol.get("fullscreen_behavior"),
+                FullscreenBehavior.SAFE_OVERLAY,
+            )
+        elif "pause_on_fullscreen" in pol:
+            fs_behavior = (
+                FullscreenBehavior.PAUSE
+                if _bool(pol.get("pause_on_fullscreen"), True)
+                else FullscreenBehavior.NORMAL
+            )
+        else:
+            fs_behavior = FullscreenBehavior.SAFE_OVERLAY
+
+        fs_corner = _enum(
+            OverlayPosition,
+            pol.get("fullscreen_corner"),
+            OverlayPosition.TOP_RIGHT,
+        )
+        if fs_corner not in FULLSCREEN_CORNERS:
+            fs_corner = OverlayPosition.TOP_RIGHT
 
         return cls(
             schema_version=1,
@@ -209,7 +244,10 @@ class AppConfig:
                 pause_on_idle=_bool(pol.get("pause_on_idle"), True),
                 idle_timeout_seconds=_clamp_int(pol.get("idle_timeout_seconds"), 120, 15, 1800),
                 pause_on_call=_bool(pol.get("pause_on_call"), True),
-                pause_on_fullscreen=_bool(pol.get("pause_on_fullscreen"), True),
+                fullscreen_behavior=fs_behavior,
+                fullscreen_corner=fs_corner,
+                fullscreen_defer_breaks=_bool(pol.get("fullscreen_defer_breaks"), True),
+                fullscreen_audio_cue=_bool(pol.get("fullscreen_audio_cue"), False),
                 active_hours_enabled=_bool(pol.get("active_hours_enabled"), False),
                 active_start_hour=_clamp_int(pol.get("active_start_hour"), 9, 0, 23),
                 active_end_hour=_clamp_int(pol.get("active_end_hour"), 22, 0, 23),
