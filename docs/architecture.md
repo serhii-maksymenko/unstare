@@ -38,7 +38,7 @@ flowchart TD
 | --- | --- | --- |
 | `domain/` | Blink state machine (side-angle weighted blendshapes + EAR), reminder/friction logic, 20-20-20 break timer, auto-pause & fullscreen-safe policy, calibration math. | Python stdlib only. Timestamps injected as arguments. |
 | `config/` | Typed dataclass configuration (`schema.py`) and atomic JSON store (`store.py`, `~/.config/unstare/config.json`). | Python stdlib only. |
-| `vision/` | Zero-LED sysfs camera enumeration & V4L2 capture (`640x360` YUYV), adaptive FPS throttling, CPU-only MediaPipe Face Landmarker worker producing `EyeSample`. | `cv2`, `mediapipe`, `numpy`, `domain.models`. |
+| `vision/` | Zero-LED sysfs camera enumeration, pluggable `FrameSource` (PipeWire `pipewiresrc` for multi-app sharing with automatic V4L2 fallback), adaptive FPS throttling, CPU-only MediaPipe Face Landmarker worker producing `EyeSample`. | `cv2`, `mediapipe`, `numpy`, `domain.models`. |
 | `system/` | XDG autostart file, GNOME D-Bus screen-lock & idle monitoring, fullscreen/active-call detection, optional PipeWire audio cue, rotating log, single-instance lock. | Stdlib, D-Bus/subprocess helpers. |
 | `storage/` | Local SQLite DB (`~/.local/share/unstare/stats.db`) storing hourly/daily blink and break aggregates (never images/frames). | `sqlite3`, `domain.models`. |
 | `ui/` | Thin PySide6 tray icon, settings tabs, permission & calibration dialogs, and `OverlayBackend` implementations. | `PySide6`, `domain.models`, `config`. |

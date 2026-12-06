@@ -12,6 +12,7 @@ from unstare.system.desktop_state import (
 )
 from unstare.system.single_instance import SingleInstanceLock
 from unstare.vision.camera import list_cameras
+from unstare.vision.sources import build_gstreamer_pipeline, parse_pipewire_camera_node
 
 
 def test_autostart_enable_disable(tmp_path: Path) -> None:
@@ -92,3 +93,42 @@ def test_list_cameras_filters_metadata_nodes(tmp_path: Path) -> None:
     assert cams[0].index == 0
     assert cams[0].name == "HD User Facing"
     assert cams[0].path == "/dev/video0"
+
+
+def test_parse_pipewire_camera_node_and_pipeline() -> None:
+    sample_dump = """
+    [
+      {"id": 10, "info": {"props": {"media.class": "Audio/Source", "node.name": "mic0"}}},
+      {
+        "id": 51,
+        "info": {
+          "props": {
+            "media.class": "Video/Source",
+            "node.name": "v4l2_input.usb-cam0",
+            "api.v4l2.path": "/dev/video0",
+            "object.path": "v4l2:/dev/video0"
+          }
+        }
+      },
+      {
+        "id": 52,
+        "info": {
+          "props": {
+            "media.class": "Video/Source",
+            "node.name": "v4l2_input.usb-cam2",
+            "object.path": "v4l2:/dev/video2"
+          }
+        }
+      }
+    ]
+    """
+    assert parse_pipewire_camera_node(sample_dump, 0) == "v4l2_input.usb-cam0"
+    assert parse_pipewire_camera_node(sample_dump, 2) == "v4l2_input.usb-cam2"
+    assert parse_pipewire_camera_node(sample_dump, 4) is None
+    assert parse_pipewire_camera_node("not json", 0) is None
+
+    cmd = build_gstreamer_pipeline("v4l2_input.usb-cam0", 640, 360, 15.0)
+    assert cmd[0] == "gst-launch-1.0"
+    assert "target-object=v4l2_input.usb-cam0" in cmd
+    assert "max-rate=15" in cmd
+    assert "video/x-raw,format=RGB,width=640,height=360" in cmd

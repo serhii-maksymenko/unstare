@@ -28,6 +28,7 @@ from mediapipe.tasks.python import vision as mp_vision
 from unstare.config.schema import CameraConfig
 from unstare.domain.models import EyeSample
 from unstare.vision.camera import ensure_model_file
+from unstare.vision.sources import open_frame_source
 
 cv2.setNumThreads(2)
 
@@ -154,24 +155,27 @@ class VisionWorker:
             output_facial_transformation_matrixes=True,
         )
 
-        cap = cv2.VideoCapture(self._cfg.device_index, cv2.CAP_V4L2)
-        cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter.fourcc(*"YUYV"))
-        cap.set(cv2.CAP_PROP_FRAME_WIDTH, self._cfg.width)
-        cap.set(cv2.CAP_PROP_FRAME_HEIGHT, self._cfg.height)
-        cap.set(cv2.CAP_PROP_FPS, 30)
-        cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
-
-        if not cap.isOpened():
-            logger.warning("Unable to open /dev/video%d (busy or missing)", self._cfg.device_index)
-            cap.release()
+        try:
+            source = open_frame_source(
+                device_index=self._cfg.device_index,
+                width=self._cfg.width,
+                height=self._cfg.height,
+                max_fps=self._cfg.active_fps,
+            )
+        except RuntimeError as exc:
+            logger.warning("Unable to open camera %d: %s", self._cfg.device_index, exc)
             if self._on_camera_error:
-                self._on_camera_error(f"/dev/video{self._cfg.device_index} is busy or unavailable")
+                self._on_camera_error(str(exc))
             return
 
-        actual_w = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)) or self._cfg.width
-        actual_h = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT)) or self._cfg.height
+        actual_w = source.width
+        actual_h = source.height
         logger.info(
-            "Vision worker opened /dev/video%d (%dx%d)", self._cfg.device_index, actual_w, actual_h
+            "Vision worker started (%s, /dev/video%d, %dx%d)",
+            source.backend_name,
+            self._cfg.device_index,
+            actual_w,
+            actual_h,
         )
 
         landmarker = mp_vision.FaceLandmarker.create_from_options(options)
@@ -183,10 +187,12 @@ class VisionWorker:
 
         try:
             while not self._stop_event.is_set():
-                ok, frame = cap.read()
-                if not ok or frame is None:
+                rgb = source.read_rgb(self._stop_event)
+                if rgb is None:
+                    if self._stop_event.is_set():
+                        break
                     consecutive_failures += 1
-                    if consecutive_failures >= 20:
+                    if consecutive_failures >= 10:
                         if self._on_camera_error:
                             self._on_camera_error("Camera stream interrupted")
                         break
@@ -204,7 +210,6 @@ class VisionWorker:
                     continue
                 last_proc = now
 
-                rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
                 mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
                 ts_ms = max(last_ts_ms + 1, int((now - t0) * 1000))
                 last_ts_ms = ts_ms
@@ -222,8 +227,12 @@ class VisionWorker:
                     preview_cb(rgb, sample)
         finally:
             landmarker.close()
-            cap.release()
-            logger.info("Vision worker released /dev/video%d", self._cfg.device_index)
+            source.close()
+            logger.info(
+                "Vision worker released camera (%s, /dev/video%d)",
+                source.backend_name,
+                self._cfg.device_index,
+            )
 
     @staticmethod
     def _extract_sample(

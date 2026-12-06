@@ -12,6 +12,7 @@ import math
 import os
 import resource
 import subprocess
+import sys
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -24,11 +25,12 @@ os.environ.setdefault("MKL_NUM_THREADS", "2")
 os.environ.setdefault("TF_NUM_INTRAOP_THREADS", "2")
 os.environ.setdefault("TF_NUM_INTEROP_THREADS", "1")
 
-import cv2
 import mediapipe as mp
 import numpy as np
 from mediapipe.tasks import python as mp_python
 from mediapipe.tasks.python import vision as mp_vision
+
+from unstare.vision.sources import open_frame_source
 
 LEFT_EYE_IDX = (362, 385, 387, 263, 373, 380)
 RIGHT_EYE_IDX = (33, 160, 158, 133, 153, 144)
@@ -145,21 +147,26 @@ def run_diagnostic(
         output_facial_transformation_matrixes=True,
     )
 
-    cap = cv2.VideoCapture(device, cv2.CAP_V4L2)
-    cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"YUYV"))
-    cap.set(cv2.CAP_PROP_FRAME_WIDTH, width)
-    cap.set(cv2.CAP_PROP_FRAME_HEIGHT, height)
-    cap.set(cv2.CAP_PROP_FPS, 30)
-    cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+    try:
+        source = open_frame_source(
+            device_index=device,
+            width=width,
+            height=height,
+            max_fps=target_fps,
+        )
+    except RuntimeError as exc:
+        print(
+            f"Could not open /dev/video{device}: {exc}\n"
+            "Hint: If another direct-V4L2 app (or older Unstare instance) holds the camera, "
+            "pause it from the tray and retry.",
+            file=sys.stderr,
+        )
+        raise SystemExit(1) from exc
 
-    if not cap.isOpened():
-        raise RuntimeError(f"Failed to open /dev/video{device}")
-
-    actual_w = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
-    actual_h = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
-    actual_fps = cap.get(cv2.CAP_PROP_FPS)
+    actual_w = source.width
+    actual_h = source.height
     print(
-        f"Opened /dev/video{device} at {actual_w}x{actual_h} @ {actual_fps:.1f} FPS "
+        f"Opened /dev/video{device} via {source.backend_name} at {actual_w}x{actual_h} "
         f"(processing <= {target_fps:.1f} FPS, in-memory only)"
     )
 
@@ -173,7 +180,7 @@ def run_diagnostic(
         # Warm up auto-exposure for 0.5s
         warm_end = time.monotonic() + 0.5
         while time.monotonic() < warm_end:
-            cap.read()
+            source.read_rgb()
 
         cpu_start = resource.getrusage(resource.RUSAGE_SELF)
         t0 = time.monotonic()
@@ -186,8 +193,8 @@ def run_diagnostic(
             if elapsed >= seconds:
                 break
 
-            ok, frame = cap.read()
-            if not ok:
+            rgb = source.read_rgb()
+            if rgb is None:
                 time.sleep(0.01)
                 continue
             frames_grabbed += 1
@@ -196,7 +203,6 @@ def run_diagnostic(
                 continue
             last_proc = now
 
-            rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
             mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
             ts_ms = max(1, int(elapsed * 1000))
             result = landmarker.detect_for_video(mp_image, ts_ms)
@@ -243,7 +249,7 @@ def run_diagnostic(
         cpu_end = resource.getrusage(resource.RUSAGE_SELF)
     finally:
         landmarker.close()
-        cap.release()
+        source.close()
 
     cpu_used = (cpu_end.ru_utime - cpu_start.ru_utime) + (cpu_end.ru_stime - cpu_start.ru_stime)
     cpu_cores = os.cpu_count() or 1

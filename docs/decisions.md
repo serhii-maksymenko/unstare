@@ -42,3 +42,9 @@ Concise log of key technical choices for `unstare` so future changes stay consis
   - Low-light auto-exposure naturally reduced camera delivery to `10–14 FPS`; pacing uses a `0.85x` tolerance so frames aren't dropped unnecessarily.
   - Resource footprint: `~3–4%` total CPU (at `nice +10`), **`0 MiB` dedicated GPU VRAM**, and `/dev/video0` released cleanly immediately on stop.
 - **Decision:** Weight the camera-facing eye higher based on head yaw, adapt per-eye open baselines slowly on open frames, compute EAR in pixel coordinates, and filter pulses to `40–700 ms`.
+
+## 2026-12-06 — PipeWire Camera Backend (`pipewiresrc`) With V4L2 Fallback
+
+- **Context:** Direct V4L2 (`/dev/video0`) is single-consumer on Linux, blocking other apps from sharing the webcam while Unstare is tracking.
+- **Decision:** Introduce a small `FrameSource` protocol in `src/unstare/vision/sources.py`. Prefer `PipeWireFrameSource` (`gst-launch-1.0 pipewiresrc` with `videorate max-rate` + fast `videoscale` -> `640x360` RGB) when PipeWire and GStreamer `pipewiresrc` are available, falling back automatically to `V4L2FrameSource` (OpenCV).
+- **Trade-offs:** Enables true multi-app sharing with modern PipeWire/Portal apps (Firefox, OBS, Flatpaks, GNOME Camera, Chrome PipeWire) with zero kernel modules (`v4l2loopback` avoided) and no extra Python deps. Legacy direct-V4L2 apps still require pausing or auto-pause-on-call, which remains built in.
