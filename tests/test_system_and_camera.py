@@ -4,25 +4,25 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from blink_more.system.autostart import AutostartManager, default_exec_cmd
-from blink_more.system.desktop_state import (
+from unstare.system.autostart import AutostartManager, default_exec_cmd
+from unstare.system.desktop_state import (
     parse_idle_ms,
     parse_pactl_call_active,
     parse_screensaver_active,
 )
-from blink_more.system.single_instance import SingleInstanceLock
-from blink_more.vision.camera import list_cameras
+from unstare.system.single_instance import SingleInstanceLock
+from unstare.vision.camera import list_cameras
 
 
 def test_autostart_enable_disable(tmp_path: Path) -> None:
     mgr = AutostartManager(autostart_dir=tmp_path)
     assert not mgr.is_enabled()
 
-    mgr.set_enabled(True, exec_cmd=["/usr/bin/python3", "-m", "blink_more"])
+    mgr.set_enabled(True, exec_cmd=["/usr/bin/python3", "-m", "unstare"])
     assert mgr.is_enabled()
     content = mgr.desktop_file.read_text(encoding="utf-8")
-    assert "Exec=/usr/bin/python3 -m blink_more" in content
-    assert "Icon=blink-more" in content
+    assert "Exec=/usr/bin/python3 -m unstare" in content
+    assert "Icon=unstare" in content
     assert "X-GNOME-Autostart-enabled=true" in content
 
     mgr.set_enabled(False)
@@ -30,13 +30,13 @@ def test_autostart_enable_disable(tmp_path: Path) -> None:
 
 
 def test_default_exec_cmd_prefers_installed_binary(tmp_path: Path) -> None:
-    fake_bin = tmp_path / "blink-more"
+    fake_bin = tmp_path / "unstare"
     fake_bin.write_text("#!/bin/sh\n", encoding="utf-8")
     fake_bin.chmod(0o755)
     assert default_exec_cmd(installed_bin=fake_bin) == [str(fake_bin)]
 
     missing = tmp_path / "does-not-exist"
-    assert default_exec_cmd(installed_bin=missing)[1:] == ["-m", "blink_more"]
+    assert default_exec_cmd(installed_bin=missing)[1:] == ["-m", "unstare"]
 
 
 def test_single_instance_lock_blocks_second_holder(tmp_path: Path) -> None:

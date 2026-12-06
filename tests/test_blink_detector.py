@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from blink_more.domain.blink_detector import (
+from unstare.domain.blink_detector import (
     BlinkDetector,
     BlinkDetectorParams,
     CalibrationSession,
     eye_weights_for_yaw,
 )
-from blink_more.domain.models import CalibrationProfile, EyeSample
+from unstare.domain.models import CalibrationProfile, EyeSample
 
 
 def test_eye_weights_for_yaw_favors_camera_facing_eye() -> None:

@@ -2,29 +2,29 @@
 name: dev-workflow
 description: >-
   Use this skill when implementing a new feature, refactoring a module, or fixing
-  a bug in blink-more to keep architecture boundaries, tests, code style, and
+  a bug in unstare to keep architecture boundaries, tests, code style, and
   documentation disciplined without over-engineering.
 ---
 
-# Blink More Development Workflow
+# Unstare Development Workflow
 
-Follow this lightweight checklist whenever making code changes in `blink-more`.
+Follow this lightweight checklist whenever making code changes in `unstare`.
 
 ## 1. Check Boundaries First
 
 Before writing code, verify where the change belongs according to
 [architecture.md](../../../docs/architecture.md):
 
-- **State machines, thresholds, timers, policies** -> `src/blink_more/domain/`
+- **State machines, thresholds, timers, policies** -> `src/unstare/domain/`
   (pure Python, injected timestamps, no Qt/OpenCV/MediaPipe/D-Bus imports).
-- **Settings schema or persistence** -> `src/blink_more/config/`.
-- **Webcam or MediaPipe inference** -> `src/blink_more/vision/`.
-- **Desktop/OS integration** -> `src/blink_more/system/`.
-- **SQLite aggregates** -> `src/blink_more/storage/`.
-- **Tray, dialogs, animated eye overlay** -> `src/blink_more/ui/` (thin wrappers only).
+- **Settings schema or persistence** -> `src/unstare/config/`.
+- **Webcam or MediaPipe inference** -> `src/unstare/vision/`.
+- **Desktop/OS integration** -> `src/unstare/system/`.
+- **SQLite aggregates** -> `src/unstare/storage/`.
+- **Tray, dialogs, animated eye overlay** -> `src/unstare/ui/` (thin wrappers only).
 
 If a feature crosses layers, define or update the shared typed model in
-`src/blink_more/domain/models.py` first.
+`src/unstare/domain/models.py` first.
 
 ## 2. Implement & Test
 

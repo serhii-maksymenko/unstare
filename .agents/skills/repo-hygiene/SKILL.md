@@ -2,19 +2,19 @@
 name: repo-hygiene
 description: >-
   Use this skill when finishing a milestone, organizing repository files, or
-  preparing git commits in blink-more so commit history stays clean, atomic,
+  preparing git commits in unstare so commit history stays clean, atomic,
   and free of stray artifacts.
 ---
 
 # Repository Hygiene & Milestone Commits
 
-Keep `blink-more` clean, well-organized, and easy to navigate as a personal repo.
+Keep `unstare` clean, well-organized, and easy to navigate as a personal open-source repo.
 
 ## 1. Repository Layout Rules
 
-- Keep source code under `src/blink_more/`, tests under `tests/`, helper scripts
-  under `scripts/`, docs under `docs/`, and the Wayland extension under
-  `gnome-extension/blink-more@local/`.
+- Keep source code under `src/unstare/`, tests under `tests/`, helper scripts
+  under `scripts/`, docs under `docs/`, icons under `assets/icons/`, and the
+  Wayland extension under `gnome-extension/unstare@local/`.
 - Never leave temporary captures, scratch scripts, logs, SQLite DBs, model
   binaries (`.task`), or `.bash_history` tracked in Git. Update `.gitignore`
   immediately if a new tool or runtime creates local files.

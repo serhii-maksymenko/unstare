@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from blink_more.storage.stats_db import StatsRepository
+from unstare.storage.stats_db import StatsRepository
 
 
 def test_record_query_and_prune_hourly_stats(tmp_path: Path) -> None:

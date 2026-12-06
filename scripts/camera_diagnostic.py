@@ -1,4 +1,4 @@
-"""Consent-gated in-memory webcam diagnostic for blink-more.
+"""Consent-gated in-memory webcam diagnostic for unstare.
 
 Measures side-angle face detection rate, head yaw, left/right blink blendshapes
 and EAR, and CPU/RAM/dGPU resource usage without saving any frames to disk.

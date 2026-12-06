@@ -1,4 +1,4 @@
-# Blink More — Project Rules
+# Unstare — Project Rules
 
 This is a small, personal desktop app. Keep the architecture clean, modular, and lightweight — avoid enterprise boilerplate, heavy frameworks, and speculative abstractions.
 
@@ -9,8 +9,8 @@ This is a small, personal desktop app. Keep the architecture clean, modular, and
    - Process camera frames strictly in memory; never write frames, photos, or videos to disk (except when the user explicitly requests a temporary debug capture).
    - Store only aggregate local metrics (blinks/min, break counts) in SQLite; zero cloud or network telemetry.
 2. **Low Resource & Zero dGPU Usage**
-   - Run MediaPipe strictly on **CPU** (never initialize CUDA/Vulkan/GPU delegates on the NVIDIA RTX 2060).
-   - Cap inference threads (1–2 threads) and lower worker priority (`os.nice(10)`).
+   - Run MediaPipe strictly on **CPU** (never initialize CUDA/Vulkan/GPU delegates on dedicated GPUs).
+   - Cap inference & OpenCV threads (`cv2.setNumThreads(2)`, 1–2 inference threads) and lower worker priority (`os.nice(10)`).
    - Always release `/dev/video*` completely when paused, screen-locked, idle, or exiting.
 3. **Ubuntu 24.04 (X11) & Ubuntu 26.04 (GNOME Wayland) Compatibility**
    - Pin the project runtime to Python 3.12 via `uv`.
@@ -19,13 +19,13 @@ This is a small, personal desktop app. Keep the architecture clean, modular, and
 
 ## Architecture Boundaries
 
-- `src/blink_more/domain/`: **Pure Python only.** Zero imports from `PySide6`, `cv2`, `mediapipe`, `sqlite3`, or OS/D-Bus libraries. Functions and state machines accept timestamps as parameters (no hidden `time.time()` calls) so tests are fast and deterministic.
-- `src/blink_more/config/`: Typed dataclass schema + atomic JSON store.
-- `src/blink_more/vision/`: Camera capture + MediaPipe Face Landmarker worker producing `domain.models.EyeSample`.
-- `src/blink_more/system/`: Linux desktop adapters (autostart, idle/lock/call detection, consent).
-- `src/blink_more/storage/`: Local SQLite hourly stats repository.
-- `src/blink_more/ui/`: Thin PySide6 UI (tray, settings, calibration, overlays). No business logic in widgets.
-- `src/blink_more/app.py`: Composition root wiring everything together.
+- `src/unstare/domain/`: **Pure Python only.** Zero imports from `PySide6`, `cv2`, `mediapipe`, `sqlite3`, or OS/D-Bus libraries. Functions and state machines accept timestamps as parameters (no hidden `time.time()` calls) so tests are fast and deterministic.
+- `src/unstare/config/`: Typed dataclass schema + atomic JSON store.
+- `src/unstare/vision/`: Camera capture + MediaPipe Face Landmarker worker producing `domain.models.EyeSample`.
+- `src/unstare/system/`: Linux desktop adapters (autostart, idle/lock/call detection, audio cue, logging, single-instance lock).
+- `src/unstare/storage/`: Local SQLite hourly stats repository.
+- `src/unstare/ui/`: Thin PySide6 UI (tray, settings, calibration, overlays). No business logic in widgets.
+- `src/unstare/app.py`: Composition root wiring everything together.
 
 ## Coding & Documentation Discipline
 

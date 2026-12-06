@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from blink_more.config.schema import ReminderConfig
-from blink_more.domain.models import BlinkEvent, FrictionMode, NoFaceBehavior
-from blink_more.domain.reminder_engine import ReminderEngine
+from unstare.config.schema import ReminderConfig
+from unstare.domain.models import BlinkEvent, FrictionMode, NoFaceBehavior
+from unstare.domain.reminder_engine import ReminderEngine
 
 
 def _blink(ts: float) -> BlinkEvent:

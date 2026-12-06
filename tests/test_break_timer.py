@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from blink_more.config.schema import BreakConfig
-from blink_more.domain.break_timer import BreakTimer
+from unstare.config.schema import BreakConfig
+from unstare.domain.break_timer import BreakTimer
 
 
 def test_break_triggers_and_completes() -> None:

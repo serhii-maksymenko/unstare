@@ -1,0 +1,7 @@
+{
+  "uuid": "unstare@local",
+  "name": "Unstare Overlay",
+  "description": "Native compositor animated eye overlay & fullscreen detection for Unstare on GNOME Wayland (Ubuntu 26.04).",
+  "shell-version": ["46", "47", "48", "49", "50"],
+  "version": 1
+}

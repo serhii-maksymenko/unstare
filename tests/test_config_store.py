@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from blink_more.config.schema import AppConfig
-from blink_more.config.store import ConfigStore
-from blink_more.domain.models import (
+from unstare.config.schema import AppConfig
+from unstare.config.store import ConfigStore
+from unstare.domain.models import (
     FrictionMode,
     FullscreenBehavior,
     MonitorTarget,

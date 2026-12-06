@@ -6,9 +6,9 @@ import os
 
 from PySide6.QtWidgets import QApplication
 
-from blink_more.config.schema import OverlayConfig
-from blink_more.domain.models import OverlayCommand, OverlayKind, OverlayPosition
-from blink_more.ui.overlay.x11_backend import X11OverlayBackend, compute_anchor_point
+from unstare.config.schema import OverlayConfig
+from unstare.domain.models import OverlayCommand, OverlayKind, OverlayPosition
+from unstare.ui.overlay.x11_backend import X11OverlayBackend, compute_anchor_point
 
 
 def test_anchor_points_on_secondary_monitor() -> None:

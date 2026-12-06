@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from blink_more.config.schema import PolicyConfig
-from blink_more.domain.models import DesktopState, FullscreenBehavior, PauseReason
-from blink_more.domain.policy import PolicyEvaluator, is_within_active_hours
+from unstare.config.schema import PolicyConfig
+from unstare.domain.models import DesktopState, FullscreenBehavior, PauseReason
+from unstare.domain.policy import PolicyEvaluator, is_within_active_hours
 
 
 def _state(**overrides: object) -> DesktopState:
