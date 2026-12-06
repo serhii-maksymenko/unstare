@@ -4,30 +4,32 @@
 
 ## Layer Diagram
 
-```text
-+-------------------------------------------------------------------+
-|                        app.py (Composition Root)                  |
-+-------------------------------------------------------------------+
-         |                 |                 |               |
-         v                 v                 v               v
-   +-----------+    +-------------+   +------------+   +-----------+
-   |  vision/  |    |   system/   |   |  storage/  |   |    ui/    |
-   | Camera +  |    | Idle, Lock, |   |  SQLite    |   | Tray,     |
-   | MediaPipe |    | Call, Auto- |   |  Stats DB  |   | Settings, |
-   | (Worker)  |    | start, D-Bus|   |            |   | Overlays  |
-   +-----+-----+    +------+------+   +-----+------+   +-----+-----+
-         |                 |                ^                ^
-         | EyeSample       | DesktopState   | BlinkEvent     | OverlayCommand
-         v                 v                |                |
-   +---------------------------------------------------------------+
-   |                    domain/ (Pure Python)                      |
-   |  blink_detector | reminder_engine | break_timer | policy      |
-   +---------------------------------------------------------------+
-                                  ^
-                                  | AppConfig
-                            +-----+-----+
-                            |  config/  |
-                            +-----------+
+```mermaid
+flowchart TD
+    App["app.py (Composition Root)"]
+
+    subgraph Adapters["Thin Adapters"]
+        Vision["vision/ (Camera + MediaPipe CPU)"]
+        System["system/ (D-Bus Lock, Idle, PipeWire, Autostart)"]
+        Storage["storage/ (SQLite Hourly Stats)"]
+        UI["ui/ (PySide6 Tray, Settings, Overlays)"]
+    end
+
+    subgraph Core["Pure Python Core (Zero UI / CV / OS Imports)"]
+        Domain["domain/ (blink_detector, reminder_engine, break_timer, policy)"]
+        Config["config/ (Typed Schema + Atomic JSON)"]
+    end
+
+    App --> Vision
+    App --> System
+    App --> Storage
+    App --> UI
+
+    Vision -->|"EyeSample"| Domain
+    System -->|"DesktopState"| Domain
+    Config -->|"AppConfig"| Domain
+    Domain -->|"BlinkEvent / Break Counts"| Storage
+    Domain -->|"OverlayCommand"| UI
 ```
 
 ## Module Ownership
@@ -44,6 +46,20 @@
 
 ## Threading & Resource Model
 
+```mermaid
+stateDiagram-v2
+    [*] --> Released: Startup (Prompt Consent)
+    Released: Released (0 FPS, camera closed, LED off)
+    ActiveTracking: Active Tracking (640x360, <= 15 FPS, CPU nice +10)
+    Searching: Searching (2 FPS low-duty polling)
+
+    Released --> ActiveTracking: Consent granted & policy active
+    ActiveTracking --> Searching: No face for > 10s
+    Searching --> ActiveTracking: Face detected
+    ActiveTracking --> Released: Pause / Snooze / Lock / Idle / Call / Quit
+    Searching --> Released: Pause / Snooze / Lock / Idle / Call / Quit
+```
+
 1. **UI / Main Thread (Qt Event Loop):** Runs tray icon, settings dialogs, overlay animation (~30 FPS *only while visible*; 0 draws when hidden), and a 1 Hz tick for `policy` + `break_timer`.
 2. **Vision Worker Thread (`nice +10`, capped OpenCV/inference threads):**
    - **Active:** Captures `640x360` YUYV, runs MediaPipe Face Landmarker at **15 FPS** (skipping extra frames before RGB conversion, with `0.85x` pacing tolerance for low-light auto-exposure).
@@ -52,6 +68,15 @@
 3. **Zero dGPU policy:** MediaPipe is initialized strictly with the CPU delegate (`BaseOptions.Delegate.CPU`). No CUDA/Vulkan/OpenGL compute contexts are created.
 
 ## Overlay Abstraction (Ubuntu 24.04 X11 & Ubuntu 26.04 Wayland)
+
+```mermaid
+flowchart LR
+    Engines["ReminderEngine / BreakTimer"] -->|"OverlayCommand"| Base["OverlayBackend Protocol"]
+    Base -->|"Ubuntu 24.04 (X11)"| X11["X11OverlayBackend (PySide6 QPainter ToolTip)"]
+    Base -->|"Ubuntu 26.04 (Wayland)"| DBus["GnomeDbusOverlayBackend"]
+    DBus -->|"Session D-Bus"| Ext["unstare@local GNOME Shell Extension (Cairo)"]
+    DBus -.->|"Fallback if extension disabled"| X11
+```
 
 All reminder logic emits abstract commands (`show`, `confirm_blink`, `hide`) to an `OverlayBackend`:
 

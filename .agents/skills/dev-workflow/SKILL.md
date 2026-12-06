@@ -49,7 +49,8 @@ If formatting fails, run `uv run ruff format .` and re-check.
 ## 4. Keep Docs Current (Only What Changed)
 
 - Changed module layout, threading, or data flow? Update
-  [docs/architecture.md](../../../docs/architecture.md).
+  [docs/architecture.md](../../../docs/architecture.md) (use GitHub-native
+  `mermaid` fenced blocks for diagrams and state flows).
 - Made a meaningful design or library trade-off? Add a concise dated entry to
   [docs/decisions.md](../../../docs/decisions.md).
 - Changed user-facing setup, CLI flags, or key features? Update
