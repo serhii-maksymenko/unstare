@@ -31,6 +31,7 @@ class PolicyEvaluator:
         consent_granted: bool,
         manual_paused: bool,
         snooze_until: float | None = None,
+        face_present: bool = False,
     ) -> PauseReason:
         if not consent_granted:
             return PauseReason.NO_CONSENT
@@ -40,7 +41,11 @@ class PolicyEvaluator:
             return PauseReason.SNOOZED
         if self._cfg.pause_on_lock and state.screen_locked:
             return PauseReason.SCREEN_LOCKED
-        if self._cfg.pause_on_idle and state.idle_seconds >= float(self._cfg.idle_timeout_seconds):
+        if (
+            self._cfg.pause_on_idle
+            and state.idle_seconds >= float(self._cfg.idle_timeout_seconds)
+            and not face_present
+        ):
             return PauseReason.USER_IDLE
         if self._cfg.pause_on_call and state.call_active:
             return PauseReason.CALL_ACTIVE

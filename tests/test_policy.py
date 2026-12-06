@@ -65,6 +65,40 @@ def test_fullscreen_safe_and_normal_keep_tracking_active() -> None:
         )
 
 
+def test_idle_does_not_pause_while_face_is_present_but_lock_always_pauses() -> None:
+    ev = PolicyEvaluator(PolicyConfig(idle_timeout_seconds=60))
+    # Watching video / reading / controller gaming: idle > 60s, face still visible -> stay active.
+    assert (
+        ev.evaluate(
+            _state(idle_seconds=300.0),
+            consent_granted=True,
+            manual_paused=False,
+            face_present=True,
+        )
+        == PauseReason.NONE
+    )
+    # User walked away: idle > 60s and no face -> pause & release camera.
+    assert (
+        ev.evaluate(
+            _state(idle_seconds=300.0),
+            consent_granted=True,
+            manual_paused=False,
+            face_present=False,
+        )
+        == PauseReason.USER_IDLE
+    )
+    # Screen lock always releases camera immediately even if face was just visible.
+    assert (
+        ev.evaluate(
+            _state(screen_locked=True, idle_seconds=300.0),
+            consent_granted=True,
+            manual_paused=False,
+            face_present=True,
+        )
+        == PauseReason.SCREEN_LOCKED
+    )
+
+
 def test_active_hours_normal_and_overnight() -> None:
     assert is_within_active_hours(10, 9, 22) is True
     assert is_within_active_hours(23, 9, 22) is False

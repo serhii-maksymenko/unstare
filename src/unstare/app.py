@@ -124,6 +124,7 @@ class UnstareController(QObject):
         self._camera_retry_after = 0.0
         self._pause_reason = PauseReason.NO_CONSENT
         self._last_face_detected = False
+        self._last_face_seen_ts = -1e9
         self._last_bpm = 0.0
         self._break_active = False
         self._safe_fullscreen = False
@@ -248,6 +249,8 @@ class UnstareController(QObject):
         sample = sample_obj
         snap = self._detector.process(sample)
         self._last_face_detected = snap.face_detected
+        if snap.face_detected:
+            self._last_face_seen_ts = sample.timestamp
 
         if snap.blink_event is not None:
             self._pending_blinks += 1
@@ -278,11 +281,13 @@ class UnstareController(QObject):
 
         camera_ok = now >= self._camera_retry_after
         desktop_state = self._desktop.sample(now, camera_available=camera_ok)
+        face_recently_present = self._worker.is_running and (now - self._last_face_seen_ts) <= 10.0
         reason = self._policy.evaluate(
             desktop_state,
             consent_granted=self._session_consent_granted,
             manual_paused=self._manual_paused,
             snooze_until=self._snooze_until,
+            face_present=face_recently_present,
         )
         self._pause_reason = reason
         tracking_active = reason == PauseReason.NONE
@@ -301,6 +306,7 @@ class UnstareController(QObject):
             if self._worker.is_running:
                 self._worker.stop()
             self._last_face_detected = False
+            self._last_face_seen_ts = -1e9
 
         if tracking_active and self._last_face_detected:
             self._pending_active_sec += 1
