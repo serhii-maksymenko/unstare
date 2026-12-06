@@ -50,6 +50,9 @@ def test_preview_not_killed_by_routine_hide_commands() -> None:
         backend.apply(OverlayCommand(visible=True, kind=OverlayKind.BLINK), style)
         assert backend._widgets[0].isVisible()
         assert backend._widgets[0]._command.kind == OverlayKind.BREAK_20_20_20
+        assert backend._widgets[0]._command.total_seconds == 25
+        # Exercise warm-amber break card paintEvent without errors.
+        assert not backend._widgets[0].grab().isNull()
     finally:
         backend.close()
 

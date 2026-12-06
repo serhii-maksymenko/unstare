@@ -115,6 +115,8 @@ class GnomeDbusOverlayBackend:
             f"{command.intensity:.2f}",
             "true" if command.click_through else "false",
             command.message,
+            str(command.remaining_seconds),
+            str(command.total_seconds),
         )
         if not ok:
             self._fallback.apply(command, style)
@@ -137,6 +139,7 @@ class GnomeDbusOverlayBackend:
             str(style.size_px),
             str(style.margin_px),
             f"{style.opacity:.2f}",
+            str(break_seconds),
         )
 
     def close(self) -> None:

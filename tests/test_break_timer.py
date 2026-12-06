@@ -19,6 +19,8 @@ def test_break_triggers_and_completes() -> None:
     assert upd.active is True
     assert upd.command.visible is True
     assert upd.command.remaining_seconds == 20
+    assert upd.command.total_seconds == 20
+    assert upd.command.message == "Look 20 ft away"
 
     # Tick through 20s countdown.
     for _ in range(3):

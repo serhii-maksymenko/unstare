@@ -96,10 +96,20 @@ class AnimatedEyeOverlayWidget(QWidget):
         if command.message:
             return command.message
         if command.kind == OverlayKind.BREAK_20_20_20:
-            return f"Look away ({command.remaining_seconds}s)"
+            return "Look 20 ft away"
         return "Blink"
 
     def _compute_size(self, command: OverlayCommand, style: OverlayConfig) -> tuple[int, int]:
+        if command.kind == OverlayKind.BREAK_20_20_20:
+            title = self._caption_for(command)
+            title_font = self._caption_font(style)
+            title_font.setPointSize(max(11, int(style.size_px * 0.13)))
+            title_w = QFontMetrics(title_font).horizontalAdvance(title)
+            base_w = max(210, int(style.size_px * 2.35))
+            w = max(base_w, min(420, title_w + 56))
+            h = max(142, int(style.size_px * 1.62))
+            return w, h
+
         base_w = max(140, int(style.size_px * 1.9))
         caption = self._caption_for(command)
         metrics = QFontMetrics(self._caption_font(style))
@@ -218,21 +228,30 @@ class AnimatedEyeOverlayWidget(QWidget):
         if is_confirm:
             accent = QColor(52, 211, 153)  # Calm emerald green
         elif self._command.kind == OverlayKind.BREAK_20_20_20:
-            accent = QColor(96, 165, 250)  # Soft sky blue
+            accent = QColor(245, 158, 11)  # Warm amber
         else:
             accent = QColor(56, 189, 248)  # Calm cyan-teal
 
         # Outer pill card.
         pad = 6.0
         card = QRectF(pad, pad, self.width() - 2 * pad, self.height() - 2 * pad)
-        radius = min(22.0, card.height() * 0.26)
+        radius = min(22.0, card.height() * 0.24)
         painter.setBrush(bg_color)
-        border_pen = QPen(accent, 1.8)
+        border_pen = QPen(accent, 2.0 if self._command.kind == OverlayKind.BREAK_20_20_20 else 1.8)
         border_color = QColor(accent)
-        border_color.setAlpha(155 if self._command.intensity >= 0.85 else 95)
+        border_color.setAlpha(
+            185
+            if self._command.kind == OverlayKind.BREAK_20_20_20
+            else (155 if self._command.intensity >= 0.85 else 95)
+        )
         border_pen.setColor(border_color)
         painter.setPen(border_pen)
         painter.drawRoundedRect(card, radius, radius)
+
+        if self._command.kind == OverlayKind.BREAK_20_20_20:
+            self._paint_break_card(painter, card, accent, text_color, dark)
+            painter.end()
+            return
 
         # Eye geometry in upper 70% of card.
         cx = card.center().x()
@@ -327,3 +346,79 @@ class AnimatedEyeOverlayWidget(QWidget):
             caption,
         )
         painter.end()
+
+    def _paint_break_card(
+        self,
+        painter: QPainter,
+        card: QRectF,
+        accent: QColor,
+        text_color: QColor,
+        dark: bool,
+    ) -> None:
+        """Render a distinct warm-amber 20-20-20 break card with large centered countdown."""
+        title = self._caption_for(self._command)
+        title_font = QFont()
+        title_font.setPointSize(max(11, int(self._style.size_px * 0.13)))
+        title_font.setWeight(QFont.Weight.DemiBold)
+        painter.setFont(title_font)
+        painter.setPen(text_color)
+        title_rect = QRectF(
+            card.left() + 14,
+            card.top() + card.height() * 0.10,
+            card.width() - 28,
+            card.height() * 0.22,
+        )
+        painter.drawText(title_rect, Qt.AlignmentFlag.AlignCenter, title)
+
+        # Large bold centered countdown number.
+        count_font = QFont()
+        count_font.setPointSize(max(24, int(self._style.size_px * 0.34)))
+        count_font.setWeight(QFont.Weight.Bold)
+        painter.setFont(count_font)
+        painter.setPen(accent.lighter(120) if dark else accent.darker(115))
+        count_rect = QRectF(
+            card.left() + 12,
+            card.top() + card.height() * 0.31,
+            card.width() - 24,
+            card.height() * 0.38,
+        )
+        painter.drawText(
+            count_rect,
+            Qt.AlignmentFlag.AlignCenter,
+            f"{self._command.remaining_seconds}s",
+        )
+
+        # Smooth rounded progress bar.
+        total = max(1, self._command.total_seconds or self._command.remaining_seconds)
+        fraction = max(0.0, min(1.0, self._command.remaining_seconds / float(total)))
+        bar_w = card.width() - 40
+        bar_h = 6.0
+        bar_x = card.left() + 20
+        bar_y = card.bottom() - card.height() * 0.25
+        track_color = QColor(255, 255, 255, 35) if dark else QColor(15, 23, 42, 30)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(track_color)
+        painter.drawRoundedRect(QRectF(bar_x, bar_y, bar_w, bar_h), bar_h / 2, bar_h / 2)
+        if fraction > 0.0:
+            painter.setBrush(accent)
+            painter.drawRoundedRect(
+                QRectF(bar_x, bar_y, max(bar_h, bar_w * fraction), bar_h),
+                bar_h / 2,
+                bar_h / 2,
+            )
+
+        # Subtle bottom hint.
+        hint = "Click to skip" if not self._command.click_through else "Rest your eyes"
+        hint_font = QFont()
+        hint_font.setPointSize(max(8, int(self._style.size_px * 0.095)))
+        painter.setFont(hint_font)
+        muted = QColor(text_color)
+        muted.setAlpha(155)
+        painter.setPen(muted)
+        hint_rect = QRectF(
+            card.left() + 12,
+            card.bottom() - card.height() * 0.18,
+            card.width() - 24,
+            card.height() * 0.15,
+        )
+        painter.drawText(hint_rect, Qt.AlignmentFlag.AlignCenter, hint)

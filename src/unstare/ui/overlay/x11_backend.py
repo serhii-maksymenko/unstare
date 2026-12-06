@@ -158,7 +158,8 @@ class X11OverlayBackend:
             intensity=1.0,
             click_through=False,
             remaining_seconds=break_seconds if kind == OverlayKind.BREAK_20_20_20 else 0,
-            message=f"Look 20 ft away ({break_seconds}s) — click to close"
+            total_seconds=break_seconds if kind == OverlayKind.BREAK_20_20_20 else 0,
+            message="Look 20 ft away"
             if kind == OverlayKind.BREAK_20_20_20
             else "Blink preview (click to close)",
         )

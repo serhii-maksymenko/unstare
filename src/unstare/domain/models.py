@@ -134,6 +134,7 @@ class OverlayCommand:
     click_through: bool = True
     confirm_blink: bool = False
     remaining_seconds: int = 0
+    total_seconds: int = 0
     message: str = ""
 
 
